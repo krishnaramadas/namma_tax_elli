@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Nanna Tax Elli? 🏙️</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+<style>
+  :root {
+    --blue: #2563eb;
+    --blue-light: #eff6ff;
+    --blue-mid: #3b82f6;
+    --amber: #f59e0b;
+    --green: #10b981;
+    --red: #ef4444;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-400: #9ca3af;
+    --gray-600: #4b5563;
+    --gray-800: #1f2937;
+    --white: #ffffff;
+    --radius: 12px;
+    --shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    background: var(--gray-100);
+    color: var(--gray-800);
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(37,99,235,0.3);
+  }
+  header h1 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  header p.subtitle {
+    font-size: 0.75rem;
+    opacity: 0.85;
+    margin-top: 2px;
+  }
+  .header-left { flex: 1; min-width: 0; }
+
+  /* ── Layout ── */
+  .app {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 16px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  @media (min-width: 800px) {
+    .app { grid-template-columns: 1fr 380px; }
+  }
+
+  /* ── Card ── */
+  .card {
+    background: var(--white);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--gray-200);
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--gray-600);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* ── Ward selector ── */
+  .ward-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: var(--white);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    flex-wrap: wrap;
+  }
+  .ward-bar label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--gray-600);
+    white-space: nowrap;
+  }
+  .ward-bar select {
+    flex: 1;
+    min-width: 160px;
+    padding: 7px 10px;
+    border: 1.5px solid var(--gray-200);
+    border-radius: 8px;
+    font-size: 0.9rem;
+    background: var(--gray-50);
+    color: var(--gray-800);
+    cursor: pointer;
+    outline: none;
+  }
+  .ward-bar select:focus { border-color: var(--blue-mid); }
+
+  /* ── Chips ── */
+  .chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 10px 0 2px;
+  }
+  .chip {
+    background: var(--blue-light);
+    color: var(--blue);
+    border: 1px solid #bfdbfe;
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    white-space: nowrap;
+  }
+  .chip:hover { background: #dbeafe; transform: translateY(-1px); }
+  .chip:active { transform: translateY(0); }
+
+  /* ── Chat ── */
+  .chat-container {
+    display: flex;
+    flex-direction: column;
+    height: 520px;
+  }
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    scroll-behavior: smooth;
+  }
+  .msg {
+    display: flex;
+    flex-direction: column;
+    max-width: 92%;
+  }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.bot  { align-self: flex-start; align-items: flex-start; }
+
+  .bubble {
+    padding: 10px 14px;
+    border-radius: 16px;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    max-width: 100%;
+    word-break: break-word;
+  }
+  .msg.user .bubble {
+    background: var(--blue);
+    color: white;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.bot .bubble {
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-bottom-left-radius: 4px;
+    color: var(--gray-800);
+  }
+  .msg.bot .bubble table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 8px 0;
+    font-size: 0.82rem;
+  }
+  .msg.bot .bubble th, .msg.bot .bubble td {
+    border: 1px solid var(--gray-200);
+    padding: 5px 8px;
+    text-align: left;
+  }
+  .msg.bot .bubble th { background: var(--gray-100); font-weight: 600; }
+  .msg.bot .bubble h2 { font-size: 1rem; margin-bottom: 6px; color: var(--blue); }
+  .msg.bot .bubble h3 { font-size: 0.9rem; margin: 8px 0 4px; }
+  .msg.bot .bubble ul, .msg.bot .bubble ol { padding-left: 18px; margin: 4px 0; }
+  .msg.bot .bubble a { color: var(--blue); }
+  .msg.bot .bubble blockquote {
+    border-left: 3px solid var(--amber);
+    padding-left: 10px;
+    color: var(--gray-600);
+    margin: 8px 0;
+    font-size: 0.85rem;
+  }
+  .msg.bot .bubble hr { border: none; border-top: 1px solid var(--gray-200); margin: 10px 0; }
+  .msg.bot .bubble code {
+    background: var(--gray-100);
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-family: monospace;
+    font-size: 0.82rem;
+  }
+  .msg-time {
+    font-size: 0.7rem;
+    color: var(--gray-400);
+    margin-top: 3px;
+    padding: 0 4px;
+  }
+
+  /* thinking animation */
+  .thinking .bubble { display: flex; align-items: center; gap: 5px; padding: 12px 16px; }
+  .dot {
+    width: 7px; height: 7px;
+    background: var(--blue-mid);
+    border-radius: 50%;
+    animation: bounce 1.2s infinite;
+  }
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%,80%,100% { transform: translateY(0); }
+    40% { transform: translateY(-6px); }
+  }
+
+  /* ── Agent steps ── */
+  .agent-steps {
+    margin-top: 6px;
+    font-size: 0.78rem;
+  }
+  details summary {
+    cursor: pointer;
+    color: var(--blue);
+    font-size: 0.78rem;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  details summary::before { content: "▶"; font-size: 0.65rem; transition: transform 0.15s; }
+  details[open] summary::before { transform: rotate(90deg); }
+  .steps-list {
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .step-item {
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: 8px;
+    padding: 6px 10px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .step-icon { font-size: 0.85rem; flex-shrink: 0; margin-top: 1px; }
+  .step-body { flex: 1; min-width: 0; }
+  .step-name { font-weight: 600; color: var(--gray-800); }
+  .step-args { color: var(--gray-600); font-family: monospace; font-size: 0.75rem; word-break: break-all; }
+
+  /* ── Input ── */
+  .input-area {
+    padding: 12px;
+    border-top: 1px solid var(--gray-200);
+    background: var(--gray-50);
+  }
+  .input-row {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  .input-row textarea {
+    flex: 1;
+    padding: 9px 12px;
+    border: 1.5px solid var(--gray-200);
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-family: inherit;
+    resize: none;
+    min-height: 40px;
+    max-height: 120px;
+    background: var(--white);
+    color: var(--gray-800);
+    outline: none;
+    overflow-y: auto;
+  }
+  .input-row textarea:focus { border-color: var(--blue-mid); }
+  .input-row button {
+    padding: 9px 18px;
+    background: var(--blue);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .input-row button:hover { background: #1d4ed8; }
+  .input-row button:disabled { background: var(--gray-400); cursor: not-allowed; }
+
+  /* ── Chart panel ── */
+  .chart-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .chart-wrap {
+    padding: 16px;
+    min-height: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .chart-empty {
+    color: var(--gray-400);
+    font-size: 0.85rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .chart-empty span { font-size: 2rem; }
+
+  /* ── Stats cards ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 14px;
+  }
+  .stat-card {
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+  .stat-label { font-size: 0.72rem; color: var(--gray-600); font-weight: 600; text-transform: uppercase; }
+  .stat-value { font-size: 1.3rem; font-weight: 700; color: var(--blue); margin-top: 2px; }
+  .stat-sub { font-size: 0.72rem; color: var(--gray-400); }
+
+  /* ── Responsive tweaks ── */
+  @media (max-width: 799px) {
+    .chat-container { height: 440px; }
+    .app { padding: 10px; }
+    header h1 { font-size: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>Nanna Tax Elli? 🏙️</h1>
+    <p class="subtitle">Where does Bengaluru's money go?</p>
+  </div>
+  <span id="verifiedBadge" style="display:none;background:rgba(16,185,129,0.25);border:1px solid #10b981;border-radius:20px;padding:3px 10px;font-size:0.7rem;white-space:nowrap;">✅ Verified data</span>
+</header>
+
+<div class="app">
+  <!-- Left: chat -->
+  <div style="display:flex;flex-direction:column;gap:12px;">
+
+    <!-- Ward selector -->
+    <div class="ward-bar">
+      <label for="wardSelect">📍 Ward:</label>
+      <select id="wardSelect">
+        <option value="">All wards</option>
+      </select>
+    </div>
+
+    <!-- Suggested chips -->
+    <div class="chips" id="chips">
+      <div class="chip" onclick="sendChip(this)">How is Bengaluru's ₹20,216 Cr budget split?</div>
+      <div class="chip" onclick="sendChip(this)">Roads spending in Jakkur</div>
+      <div class="chip" onclick="sendChip(this)">Sanctioned vs paid in my ward</div>
+      <div class="chip" onclick="sendChip(this)">Which works need review?</div>
+      <div class="chip" onclick="sendChip(this)">Who are the top contractors?</div>
+    </div>
+
+    <!-- Chat -->
+    <div class="card">
+      <div class="chat-container">
+        <div class="messages" id="messages">
+          <div class="msg bot">
+            <div class="bubble">
+              <strong>👋 Namaskara!</strong> I'm your Bengaluru civic spending assistant.<br><br>
+              Ask me about budget allocations, ward-level works, contractors, or which projects need closer attention.
+              Select a ward above, or just type your question!
+            </div>
+          </div>
+        </div>
+        <div class="input-area">
+          <div class="input-row">
+            <textarea id="msgInput" rows="1" placeholder="Ask about roads in Jakkur, contractors, budget split…" 
+              onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+            <button id="sendBtn" onclick="sendMessage()">Send →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: chart + stats -->
+  <div class="chart-panel">
+    <div class="card">
+      <div class="card-header">📊 Chart</div>
+      <div class="chart-wrap" id="chartWrap">
+        <div class="chart-empty">
+          <span>📊</span>
+          <div>Chart will appear here after your first question</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="statsCard" style="display:none;">
+      <div class="card-header">📈 Quick Stats</div>
+      <div class="stats-grid" id="statsGrid"></div>
+    </div>
+
+    <div class="card" id="provenanceCard" style="display:none;">
+      <div class="card-header">✅ Data Provenance</div>
+      <div style="padding:14px;font-size:0.82rem;line-height:1.7;" id="provenanceContent"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">ℹ️ About</div>
+      <div style="padding:14px;font-size:0.82rem;color:var(--gray-600);line-height:1.7;">
+        <p>Data sources:</p>
+        <ul style="padding-left:16px;margin:4px 0 10px;">
+          <li><a href="https://opencity.in/bengaluru" target="_blank" style="color:var(--blue);">OpenCity Bengaluru</a> — ward works</li>
+          <li>GBA Budget Books 2026-27 — corporation allocations</li>
+        </ul>
+        <p>Ward data reflects BBMP-era boundaries and may not match new corporation wards.</p>
+        <br>
+        <p>🏆 Built for Hackathon — Agentic AI Track</p>
+        <br>
+        <p><a href="/review" style="color:var(--blue);">📋 Review staged data</a> · <a href="/ingest" style="color:var(--blue);">⬆️ Ingest new data</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let currentChart = null;
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+async function init() {
+  try {
+    // Load wards
+    const data = await fetch('/wards').then(r => r.json());
+    const sel = document.getElementById('wardSelect');
+    data.wards.forEach(w => {
+      const opt = document.createElement('option');
+      opt.value = w;
+      opt.textContent = w;
+      sel.appendChild(opt);
+    });
+
+    // Check for published provenance
+    try {
+      const batches = await fetch('/ingest/batches?status=approved').then(r => r.json());
+      if (batches.batches && batches.batches.length > 0) {
+        document.getElementById('verifiedBadge').style.display = 'inline';
+        const latest = batches.batches[0];
+        const card = document.getElementById('provenanceCard');
+        const content = document.getElementById('provenanceContent');
+        card.style.display = 'block';
+        content.innerHTML = `
+          <strong>✅ Human-verified data loaded</strong><br>
+          <span style="color:var(--gray-600);">
+            Source: ${latest.source_name || 'Unknown'}<br>
+            Fetched: ${(latest.fetched_at||'').slice(0,10)}<br>
+            Verified by: <strong>${latest.reviewer || '—'}</strong> on ${(latest.reviewed_at||'').slice(0,10)}<br>
+            ${latest.row_count} rows published
+          </span>`;
+      }
+    } catch (e) { /* provenance optional */ }
+  } catch (e) {
+    console.warn('Init error:', e);
+  }
+}
+
+// ── Chat ──────────────────────────────────────────────────────────────────────
+function getTime() {
+  return new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+}
+
+function addMessage(role, html, toolCalls) {
+  const msgs = document.getElementById('messages');
+
+  const wrap = document.createElement('div');
+  wrap.className = `msg ${role}`;
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  if (role === 'bot') {
+    bubble.innerHTML = html;
+  } else {
+    bubble.textContent = html;
+  }
+  wrap.appendChild(bubble);
+
+  const time = document.createElement('div');
+  time.className = 'msg-time';
+  time.textContent = getTime();
+  wrap.appendChild(time);
+
+  // Agent steps
+  if (toolCalls && toolCalls.length > 0) {
+    const stepsWrap = document.createElement('div');
+    stepsWrap.className = 'agent-steps';
+
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.innerHTML = `🔧 Agent steps (${toolCalls.length} tool${toolCalls.length > 1 ? 's' : ''} called)`;
+    details.appendChild(summary);
+
+    const list = document.createElement('div');
+    list.className = 'steps-list';
+
+    toolCalls.forEach((tc, i) => {
+      const item = document.createElement('div');
+      item.className = 'step-item';
+
+      const icon = document.createElement('div');
+      icon.className = 'step-icon';
+      icon.textContent = toolIcon(tc.tool);
+
+      const body = document.createElement('div');
+      body.className = 'step-body';
+
+      const name = document.createElement('div');
+      name.className = 'step-name';
+      name.textContent = `${i + 1}. ${tc.tool}`;
+
+      const args = document.createElement('div');
+      args.className = 'step-args';
+      const argStr = Object.entries(tc.args || {}).map(([k,v]) => `${k}="${v}"`).join(', ');
+      args.textContent = argStr || '(no args)';
+
+      body.appendChild(name);
+      body.appendChild(args);
+      item.appendChild(icon);
+      item.appendChild(body);
+      list.appendChild(item);
+    });
+
+    details.appendChild(list);
+    stepsWrap.appendChild(details);
+    wrap.appendChild(stepsWrap);
+  }
+
+  msgs.appendChild(wrap);
+  msgs.scrollTop = msgs.scrollHeight;
+  return wrap;
+}
+
+function toolIcon(name) {
+  const icons = {
+    city_budget_overview: '🏛️',
+    ward_summary: '🗺️',
+    list_works: '📋',
+    contractor_lookup: '🔍',
+    flag_gaps: '⚠️',
+    contractor_top_list: '🏆',
+  };
+  return icons[name] || '🔧';
+}
+
+function addThinking() {
+  const msgs = document.getElementById('messages');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg bot thinking';
+  wrap.id = 'thinking';
+  wrap.innerHTML = `<div class="bubble"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>`;
+  msgs.appendChild(wrap);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function removeThinking() {
+  const el = document.getElementById('thinking');
+  if (el) el.remove();
+}
+
+async function sendMessage() {
+  const input = document.getElementById('msgInput');
+  const btn = document.getElementById('sendBtn');
+  const ward = document.getElementById('wardSelect').value;
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  btn.disabled = true;
+
+  addMessage('user', msg);
+  addThinking();
+
+  try {
+    const res = await fetch('/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg, ward: ward || null }),
+    });
+    const data = await res.json();
+    removeThinking();
+
+    const html = marked.parse(data.answer || '');
+    addMessage('bot', html, data.tool_calls);
+
+    if (data.chart && Object.keys(data.chart).length > 0) {
+      renderChart(data.chart);
+    }
+
+    updateStats(data);
+  } catch (e) {
+    removeThinking();
+    addMessage('bot', `<p>⚠️ Error: ${e.message}. Is the server running?</p>`, null);
+  } finally {
+    btn.disabled = false;
+    input.focus();
+  }
+}
+
+function sendChip(el) {
+  const text = el.textContent.trim();
+  document.getElementById('msgInput').value = text;
+  sendMessage();
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+// ── Chart rendering ───────────────────────────────────────────────────────────
+function renderChart(chart) {
+  const wrap = document.getElementById('chartWrap');
+  wrap.innerHTML = '<canvas id="mainChart" style="max-height:240px;"></canvas>';
+
+  if (currentChart) {
+    currentChart.destroy();
+    currentChart = null;
+  }
+
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  const type = chart.type || 'bar';
+
+  currentChart = new Chart(ctx, {
+    type: type,
+    data: {
+      labels: chart.labels || [],
+      datasets: chart.datasets || [],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: {
+          display: (chart.datasets || []).length > 1,
+          position: 'top',
+          labels: { font: { size: 11 }, boxWidth: 12 },
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const v = ctx.parsed.y ?? ctx.parsed;
+              return ` ₹${typeof v === 'number' ? v.toFixed(2) : v} Cr`;
+            }
+          }
+        }
+      },
+      scales: type !== 'pie' ? {
+        y: {
+          ticks: {
+            callback: v => `₹${v}`,
+            font: { size: 10 },
+          },
+          grid: { color: '#f3f4f6' },
+        },
+        x: {
+          ticks: { font: { size: 10 }, maxRotation: 35 },
+          grid: { display: false },
+        }
+      } : {},
+    }
+  });
+}
+
+// ── Stats update ──────────────────────────────────────────────────────────────
+function updateStats(data) {
+  const card = document.getElementById('statsCard');
+  const grid = document.getElementById('statsGrid');
+
+  // Pull stats from first tool result
+  const tc = (data.tool_calls || []).find(t =>
+    ['ward_summary', 'city_budget_overview', 'flag_gaps', 'contractor_lookup'].includes(t.tool)
+  );
+  if (!tc) return;
+
+  const r = tc.result;
+  const stats = [];
+
+  if (tc.tool === 'ward_summary' && r.found) {
+    stats.push({ label: 'Total Works', value: r.total_works, sub: r.ward });
+    stats.push({ label: 'Sanctioned', value: `₹${r.total_sanctioned_cr?.toFixed(1)} Cr`, sub: r.ward });
+    stats.push({ label: 'Paid', value: `₹${r.total_paid_cr?.toFixed(1)} Cr`, sub: r.ward });
+    stats.push({ label: 'Utilisation', value: `${r.pct_paid}%`, sub: 'paid/sanctioned' });
+  } else if (tc.tool === 'city_budget_overview') {
+    const gba = r.corporations?.find(c => c.corporation === 'GBA Total');
+    stats.push({ label: 'GBA Budget', value: `₹${gba?.allocation_cr?.toLocaleString('en-IN')} Cr`, sub: '2026-27' });
+    stats.push({ label: 'East Alloc.', value: `₹3,890 Cr`, sub: 'Bengaluru East' });
+    stats.push({ label: 'Own Resources', value: `₹${r.east_revenue_split?.own_resources_cr?.toLocaleString('en-IN')} Cr`, sub: 'East' });
+    stats.push({ label: 'Grants', value: `₹${r.east_revenue_split?.central_state_grants_cr} Cr`, sub: 'Central+State' });
+  } else if (tc.tool === 'flag_gaps' && r.found) {
+    stats.push({ label: 'Checked', value: r.total_works_checked, sub: r.ward });
+    stats.push({ label: 'Flagged', value: r.flagged_count, sub: 'worth reviewing' });
+  } else if (tc.tool === 'contractor_lookup' && r.found) {
+    stats.push({ label: 'Total Works', value: r.total_works, sub: r.contractor });
+    stats.push({ label: 'Sanctioned', value: `₹${r.total_sanctioned_cr?.toFixed(1)} Cr`, sub: '' });
+    stats.push({ label: 'Paid', value: `₹${r.total_paid_cr?.toFixed(1)} Cr`, sub: '' });
+    stats.push({ label: 'Utilisation', value: `${r.pct_paid}%`, sub: '' });
+  }
+
+  if (stats.length === 0) return;
+
+  grid.innerHTML = stats.map(s => `
+    <div class="stat-card">
+      <div class="stat-label">${s.label}</div>
+      <div class="stat-value">${s.value}</div>
+      <div class="stat-sub">${s.sub}</div>
+    </div>
+  `).join('');
+  card.style.display = 'block';
+}
+
+// ── Run ───────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
