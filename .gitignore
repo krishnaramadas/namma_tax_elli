@@ -1,0 +1,40 @@
+# Secrets — NEVER commit
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+
+# Data pipeline — runtime-only, never commit
+budget/
+data/raw/
+data/staging/
+data/published/
+data/published_prev/
+data/audit_log.jsonl
+
+# Archive (committed intentionally but excluded from app)
+# archive/ is tracked — do NOT add here
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+.pytest_cache/
+htmlcov/
+.coverage
