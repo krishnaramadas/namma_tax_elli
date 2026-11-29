@@ -1,42 +1,67 @@
 # Nanna Tax Elli? 🏙️ — Where Does Bengaluru's Money Go? (Version 2)
 
-> **Version 2.0** — Real-Data Hardening, Verification & UI Redesign  
-> *Built as the production-ready evolution of the Version 1.0 hackathon prototype originally generated with **IBM Bob**.*
+> **Public Civic Transparency Web App (Version 2.0)**  
+> *Hosted web application — no downloads or local setup required for citizens. Just open the app and ask.*  
+> *(Version 2.0 is a ground-up real-data hardening & redesign of the Version 1.0 hackathon prototype originally built with **IBM Bob**.)*
 
-A civic transparency chat agent that helps Bengaluru citizens inspect how their tax money is allocated and spent — across all five Greater Bengaluru Authority (GBA) 2026-27 corporations and real BBMP/GBA ward-level work orders — with strict numeric grounding and human-in-the-loop provenance.
+**Nanna Tax Elli?** lets Bengaluru citizens inspect how public money is allocated and spent — across all five **Greater Bengaluru Authority (GBA) 2026-27 corporations** and **17,233 real BBMP/GBA ward-level work orders** — with live charts, source citations, and strict numeric grounding.
+
+> 🌐 **Live Web App:** `https://nanna-tax-elli.onrender.com` *(update with your deployed Render URL once live)*
 
 ---
 
-## Why Version 2? (From IBM Bob Prototype to Real Data)
+## What You Can Ask
 
-**Version 1.0** was rapidly prototyped with **IBM Bob** for a hackathon (see [docs/BOB_USAGE.md](docs/BOB_USAGE.md)). While it proved the conversational UI and ingestion workflow, an audit before public release uncovered key limitations in v1:
+- **City & Corporation Budgets:** *"How is Bengaluru's ₹20,216 Cr budget split?"*
+- **Ward Spending:** *"Roads spending in Jakkur"* or *"Sanctioned vs paid in Hebbal"*
+- **Work Orders:** *"Show drain works in Yelahanka"*
+- **Contractors:** *"Who are the top contractors?"* or *"Works by [contractor name]"*
+- **Spending Gaps:** *"Which works in Jakkur need review?"* *(flags >30% payment deviation or zero-payment sanctioned works — always labelled **"worth reviewing"**, never allegations)*
+- **Data Freshness & Provenance:** *"Which data sources are loaded and verified?"*
 
-| Area | Version 1.0 (IBM Bob Prototype) Limitation | Version 2.0 Fix |
+Every answer displays the **🔧 Agent steps** used to query the data, a matching chart, and verified source provenance.
+
+---
+
+## Why Version 2? (From IBM Bob Prototype to Public Web App)
+
+**Version 1.0** was rapidly prototyped with **IBM Bob** for a hackathon ([docs/BOB_USAGE.md](docs/BOB_USAGE.md)). Before opening it to the public as a hosted web app, an audit identified critical limitations in v1 that **Version 2.0** resolves:
+
+| Area | Version 1.0 (IBM Bob Prototype) Limitation | Version 2.0 (Hosted Web App) |
 |---|---|---|
-| **Ward Works Data** | Fell back to `works_sample.csv` (40 fake rows) and later an AI-generated 235-row file | Quarantined all fake/AI data in `archive/ai_generated_DO_NOT_USE/`; loader reads **only** `data/published/` (17,233 real OpenCity BBMP work orders across FY 2024-25 & 2025-26) |
-| **GBA 2026-27 Budget** | Missing **Bengaluru Central** (`BCCC`); East revenue split hardcoded in `tools.py` | All **5 GBA corporations** (`₹20,216.43 Cr` total, including Central `₹3,426.56 Cr`) loaded from official 2026-27 books; East revenue verified against BECC PDF Pages 4–5, 7–23 and served from `data/published/revenue.csv` |
-| **Ward Regimes** | Mixed or unlabelled ward boundaries | Explicit `ward_regime` tracking (`BBMP-198`, `BBMP-225`, `BBMP-243`, `GBA-COMMON`) — never silently merged, old BBMP boundaries labelled |
-| **LLM & Grounding** | watsonx.ai loop with no numeric verification; LLM could invent figures or answer off-topic queries | OpenAI (`gpt-4o-mini`) native function-calling + **code-level post-check**: every number/₹ figure is verified against that turn's tool outputs (regenerates once on mismatch, then falls back to deterministic tool templates) + polite off-topic refusal |
-| **Admin Security** | `/ingest` and `/review` were open without authentication | HTTP Basic Auth (`ADMIN_USER` / `ADMIN_PASSWORD`, fail-closed if unset) on `/ingest*` and `/review*`, plus public read-only `GET /provenance` |
-| **OpenCity Fetch** | Blocked with HTTP 403; no retry/backoff | Browser-like `User-Agent` + exponential backoff on `403/429/5xx` + clear browser-upload fallback instructions |
-| **Testing** | Zero automated tests | `pytest` suite (`13` tests) including independent `csv.DictReader` reconciliation against OpenCity's published FY 2024-25 total (`₹7,528 Cr`) and 5-corp GBA totals |
-| **UI & Hosting** | Basic prototype UI; local-only `.env` wasn't auto-loaded (`load_dotenv()` missing) | Gen-Z dark/light bento UI (`static/index.html`), red `DEMO MODE` banner when `MOCK_MODE=true`, `load_dotenv()`, and free-tier `Dockerfile` / `render.yaml` / `start.sh` |
+| **Delivery** | Local hackathon repo you had to download and run on your own machine | **Hosted web application** — citizens access it directly in the browser; admin ingestion is locked behind auth |
+| **Ward Works Data** | Fell back to `works_sample.csv` (40 fake rows) and later an AI-generated 235-row file | Quarantined all fake/AI data in `archive/ai_generated_DO_NOT_USE/`; serves **only** verified `data/published/` (**17,233** real OpenCity BBMP work orders across FY 2024-25 & 2025-26) |
+| **GBA 2026-27 Budget** | Missing **Bengaluru Central** (`BCCC`); East revenue split hardcoded in code | All **5 GBA corporations** (`₹20,216.43 Cr` total, including Central `₹3,426.56 Cr`) from official 2026-27 books; East revenue verified against BECC PDF Pages 4–5, 7–23 |
+| **Ward Regimes** | Mixed or unlabelled ward boundaries | Explicit `ward_regime` tracking (`BBMP-198`, `BBMP-225`, `BBMP-243`, `GBA-COMMON`) — never silently merged; old BBMP boundaries labelled |
+| **LLM & Grounding** | watsonx.ai loop with no numeric verification; LLM could invent figures or answer off-topic queries | OpenAI (`gpt-4o-mini`) native function-calling + **code-level number post-check** (regenerates once on ungrounded numbers, then falls back to deterministic tool templates) + polite off-topic refusal |
+| **Admin Security** | `/ingest` and `/review` had no authentication | HTTP Basic Auth (`ADMIN_USER` / `ADMIN_PASSWORD`) protects `/ingest` and `/review`; public users access `/` and `/provenance` only |
+| **Verification** | Zero automated tests | `pytest` suite (`13` tests) with independent `csv.DictReader` reconciliation against OpenCity's FY 2024-25 total (`₹7,528.13 Cr` gross vs `₹7,528.00 Cr` published) and 5-corp GBA totals |
+| **UI** | Basic prototype UI | Gen-Z dark/light bento UI (`static/index.html`) with live status pill and red `DEMO MODE` safeguard banner |
+
+---
+
+## Data Sources & Responsible Use
+
+- **Ward Work Orders:** [OpenCity Bengaluru](https://data.opencity.in) (FY 2024-25 & FY 2025-26 across BBMP-198, BBMP-225, BBMP-243, and GBA-COMMON regimes)
+- **Corporation Budgets:** Official GBA 2026-27 Budget Books (Bengaluru Central, East, North, South, West)
+- **Official Verification Portals:** [Mahiti Kanaja](https://mahitikanaja.karnataka.gov.in) · [KPPP Karnataka](https://kppp.karnataka.gov.in)
+
+> **Note on Responsible Use:** Flagged items indicate numerical gaps (>30% payment deviation or ₹0 paid on sanctioned work) that are **worth reviewing** through official channels — this app makes **no allegation** of corruption or fraud.
 
 ---
 
 ## Architecture
 
 ```
-Browser (static/index.html)
+Public Browser (static/index.html)
   │  Gen-Z Bento UI (Vanilla JS + Chart.js + Dark/Light toggle)
   ▼
-FastAPI (main.py)
+FastAPI Service (main.py)
   │  POST /chat  →  run_agent(message, ward)
   ▼
-Agent Loop (agent.py)
-  ├─ MOCK_MODE=false → OpenAI GPT (gpt-4o-mini) native function-calling
-  │                    + code-level number post-check & off-topic refusal
-  └─ MOCK_MODE=true  → Rule-based router (tests/demo only; shows red DEMO MODE banner)
+Grounded Agent Loop (agent.py)
+  ├─ OpenAI GPT (gpt-4o-mini) native function-calling
+  └─ Code-level number post-check + deterministic tool-template fallback
   ▼
 Tools (tools.py)                   Published Data ONLY (data_loader.py)
   ├─ city_budget_overview()          data/published/city_budget.csv
@@ -49,87 +74,14 @@ Tools (tools.py)                   Published Data ONLY (data_loader.py)
 
 ---
 
-## Quick Start (Local)
+<details>
+<summary><strong>For Operators: Cloud Deployment & Automated Tests</strong></summary>
 
-### 1. Install dependencies
-```bash
-pip install -r requirements.txt
-```
+This repository contains the server configuration for hosting the web app (e.g. on **Render** free tier or any **Docker** host):
 
-### 2. Configure `.env`
-Copy `.env.example` to `.env` and fill in your credentials:
-```bash
-cp .env.example .env
-```
-Required keys:
-- `OPENAI_API_KEY` — OpenAI API key
-- `OPENAI_MODEL` — e.g. `gpt-4o-mini`
-- `MOCK_MODE` — `false` for live OpenAI mode (`true` shows a red `DEMO MODE – not real data` banner)
-- `ADMIN_USER` / `ADMIN_PASSWORD` — HTTP Basic Auth for `/ingest` and `/review`
+- **Render Blueprint (`render.yaml`):** Connect this repo (`main` branch), set `OPENAI_API_KEY` and `ADMIN_PASSWORD` in the Render Environment UI, and deploy.
+- **Docker (`Dockerfile` + `start.sh`):** On container boot, `start.sh` automatically publishes `budget/` into `data/published/` if empty, then starts `uvicorn main:app --host 0.0.0.0 --port $PORT`.
+- **Environment variables (`.env.example`):** `OPENAI_API_KEY`, `OPENAI_MODEL`, `MOCK_MODE=false`, `ADMIN_USER`, `ADMIN_PASSWORD`.
+- **Automated Verification (`tests/`):** `python -m pytest tests/ -v -s` runs unit, guardrail, Basic Auth, and independent `csv.DictReader` reconciliation tests (`13` tests).
 
-### 3. Publish verified data
-```bash
-python -m ingest.publish_local_real_data
-```
-*(Or upload CSVs/PDFs interactively via **`http://localhost:8000/ingest`** and approve at **`http://localhost:8000/review`**.)*
-
-### 4. Start the server
-```bash
-uvicorn main:app --reload --port 8000
-```
-Open **http://localhost:8000** in your browser.
-
----
-
-## Running Tests & Reconciliation
-
-```bash
-python -m pytest tests/ -v -s
-```
-Includes:
-- Published-only `data_loader` tests & ward-regime separation tests
-- All 6 tool unit tests
-- Guardrail tests (number post-check, OpenAI fallback, OpenCity `403/429` exponential backoff, Basic Auth)
-- Independent `csv.DictReader` reconciliation against OpenCity's FY 2024-25 total (`₹7,528.13 Cr` gross vs `₹7,528.00 Cr` published) and all 5 GBA 2026-27 corporation budgets (`₹20,216.43 Cr`)
-
----
-
-## Deploy for Free (Render / Docker)
-
-- **Render (`render.yaml`)**: Connect `krishnaramadas/namma_tax_elli` (`main`) as a Blueprint/Web Service on the free plan, set `OPENAI_API_KEY` and `ADMIN_PASSWORD`, and deploy.
-- **Docker (`Dockerfile` + `start.sh`)**: Auto-publishes `budget/` into `data/published/` on boot if empty, then starts `uvicorn` on `0.0.0.0:$PORT`.
-
----
-
-## Project Structure
-
-```
-nanna-tax-elli/
-├── main.py                  FastAPI app, /chat, /wards, /health, /provenance
-├── agent.py                 OpenAI function-calling loop + number post-check
-├── tools.py                 6 grounded civic-data tools + OpenAI schemas
-├── data_loader.py           Published-only loader + ward regime helpers
-├── ingest_api.py            HTTP Basic Auth protected /ingest & /review endpoints
-├── connectors/
-│   ├── opencity.py          CKAN API client (User-Agent + 403/429 backoff)
-│   ├── budget_pdf.py        pdfplumber table extractor for GBA budget PDFs
-│   └── manual_upload.py     Manual CSV/XLSX/PDF upload handler
-├── ingest/
-│   ├── normalize.py         Column mapping, unit conversion, row warnings
-│   ├── staging.py           UUID batch staging + JSONL index
-│   ├── publish.py           Approve, provenance JSON, audit log, rollback
-│   └── publish_local_real_data.py  Batch publisher for budget/ folder
-├── static/
-│   ├── index.html           Gen-Z bento chat UI (Chart.js + marked.js)
-│   ├── ingest.html          Admin data ingestion UI
-│   └── review.html          Human-in-the-loop review UI
-├── tests/                   Pytest suite + independent reconciliation
-├── budget/                  Public OpenCity CSVs & GBA 2026-27 budget books
-├── data/
-│   └── city_budget.csv      GBA 2026-27 5-corporation allocations
-├── docs/                    Version 1 (IBM Bob) hackathon docs & deck
-├── archive/                 Quarantined v1 AI-generated/sample data (unused)
-├── Dockerfile / start.sh / render.yaml
-├── .env.example
-└── requirements.txt
-```
+</details>
