@@ -198,6 +198,8 @@ def normalize_works(df: pd.DataFrame, existing_wards: set | None = None) -> dict
     df["paid_cr"] = pd.to_numeric(df["paid_cr"], errors="coerce").fillna(0.0)
 
     # Infer category
+    df["category"] = df["category"].fillna("").astype(str)
+    df["work_description"] = df["work_description"].fillna("").astype(str)
     mask = df["category"].str.strip() == ""
     if mask.any():
         df.loc[mask, "category"] = df.loc[mask, "work_description"].apply(_infer_category)

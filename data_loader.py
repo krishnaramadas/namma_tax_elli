@@ -131,6 +131,8 @@ def _ensure_columns(df: pd.DataFrame) -> pd.DataFrame:
             df.drop(columns=[raw_col], inplace=True)
 
     # Infer category from description where missing
+    df["category"] = df["category"].fillna("").astype(str)
+    df["work_description"] = df["work_description"].fillna("").astype(str)
     mask = df["category"].str.strip() == ""
     if mask.any():
         df.loc[mask, "category"] = df.loc[mask, "work_description"].apply(_infer_category)
