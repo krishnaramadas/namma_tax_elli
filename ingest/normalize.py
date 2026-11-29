@@ -109,7 +109,10 @@ def _llm_suggest_mapping(columns: list[str], target_schema: list[str]) -> dict[s
         return {}
     try:
         from openai import OpenAI
-        client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+        client = OpenAI(
+            api_key=os.environ["OPENAI_API_KEY"],
+            base_url=os.getenv("OPENAI_BASE_URL") or None,
+        )
         model_id = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
         prompt = (
             f"Map these source columns to canonical schema columns. "

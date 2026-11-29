@@ -543,7 +543,10 @@ def _openai_route(message: str) -> tuple[list[dict], str, dict]:
     """Full OpenAI function-calling loop."""
     from openai import OpenAI
 
-    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+    client = OpenAI(
+        api_key=os.environ["OPENAI_API_KEY"],
+        base_url=os.getenv("OPENAI_BASE_URL") or None,
+    )
     model_id = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
     openai_tools = _build_openai_tools()
 
