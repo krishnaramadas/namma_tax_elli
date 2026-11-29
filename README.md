@@ -75,13 +75,60 @@ Tools (tools.py)                   Published Data ONLY (data_loader.py)
 ---
 
 <details>
-<summary><strong>For Operators: Cloud Deployment & Automated Tests</strong></summary>
+<summary><strong>For Operators & Developers: Cloud Hosting (Render / Docker) & Local Setup</strong></summary>
 
-This repository contains the server configuration for hosting the web app (e.g. on **Render** free tier or any **Docker** host):
+### 1. Environment Variables (`.env.example`)
 
-- **Render Blueprint (`render.yaml`):** Connect this repo (`main` branch), set `OPENAI_API_KEY` and `ADMIN_PASSWORD` in the Render Environment UI, and deploy.
+Copy `.env.example` to `.env` (for local) or set these in your hosting dashboard (e.g. Render → **Environment**):
+
+| Variable | Description | Example |
+|---|---|---|
+| `OPENAI_API_KEY` | API key for OpenAI, Groq, or Gemini | `gsk_...` or `sk-...` |
+| `OPENAI_BASE_URL` | Optional base URL for free OpenAI-compatible providers | Leave blank for OpenAI |
+| `OPENAI_MODEL` | Model name | `llama-3.3-70b-versatile` (Groq) / `gpt-4o-mini` (OpenAI) |
+| `MOCK_MODE` | `false` for live LLM; `true` for offline rule-based demo (shows red `DEMO MODE` banner) | `false` |
+| `ADMIN_USER` | Basic Auth username for `/ingest` and `/review` | `admin` |
+| `ADMIN_PASSWORD` | Basic Auth password for `/ingest` and `/review` (fail-closed if unset) | `your-strong-password` |
+
+**Free LLM Options (No Credit Card Required):**
+- **Groq (Recommended):** Get a free key at [console.groq.com/keys](https://console.groq.com/keys) and set:
+  - `OPENAI_BASE_URL=https://api.groq.com/openai/v1`
+  - `OPENAI_MODEL=llama-3.3-70b-versatile`
+- **Google Gemini:** Get a free key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and set:
+  - `OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`
+  - `OPENAI_MODEL=gemini-2.0-flash`
+
+---
+
+### 2. Cloud Deployment (Free Tier — Render / Docker)
+
+- **Render Blueprint (`render.yaml`):** Connect `krishnaramadas/namma_tax_elli` (`main` or `master`), set the environment variables above in Render's **Environment** tab, and click **Save, rebuild, and deploy**.
 - **Docker (`Dockerfile` + `start.sh`):** On container boot, `start.sh` automatically publishes `budget/` into `data/published/` if empty, then starts `uvicorn main:app --host 0.0.0.0 --port $PORT`.
-- **Environment variables (`.env.example`):** `OPENAI_API_KEY`, `OPENAI_MODEL`, `MOCK_MODE=false`, `ADMIN_USER`, `ADMIN_PASSWORD`.
-- **Automated Verification (`tests/`):** `python -m pytest tests/ -v -s` runs unit, guardrail, Basic Auth, and independent `csv.DictReader` reconciliation tests (`13` tests).
+
+---
+
+### 3. Running Locally (Optional)
+
+If you want to run your own local instance:
+
+```bash
+git clone https://github.com/krishnaramadas/namma_tax_elli.git
+cd namma_tax_elli
+pip install -r requirements.txt
+cp .env.example .env          # fill in your API key & ADMIN_PASSWORD
+python -m ingest.publish_local_real_data
+uvicorn main:app --reload --port 8000
+```
+
+Open **http://localhost:8000** (citizen UI), **http://localhost:8000/ingest**, or **http://localhost:8000/review**.
+
+---
+
+### 4. Automated Verification (`tests/`)
+
+```bash
+python -m pytest tests/ -v -s
+```
+Runs unit, guardrail, Basic Auth, and independent `csv.DictReader` reconciliation tests (`13` tests).
 
 </details>
