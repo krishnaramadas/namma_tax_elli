@@ -115,11 +115,26 @@ def _answer_city_budget(obs: dict) -> tuple[str, dict]:
 
 def _answer_ward_summary(obs: dict, ward: str) -> tuple[str, dict]:
     if not obs["found"]:
+        if obs.get("published") is False:
+            return obs.get("message", "No verified ward data published yet.") + FOOTER, {}
         avail = ", ".join(obs.get("available_wards", []))
         return f"No data found for ward **{ward}**. Available wards: {avail}." + FOOTER, {}
 
+    if obs.get("multiple_regimes"):
+        all_lines = [f"## {obs['ward']} — Multiple Ward Regimes (not merged)\n", obs.get("message", "")]
+        first_chart: dict = {}
+        for sub in obs.get("by_regime", []):
+            sub_ans, sub_chart = _answer_ward_summary(sub, ward)
+            if sub_ans.endswith(FOOTER):
+                sub_ans = sub_ans[: -len(FOOTER)]
+            all_lines.append(sub_ans)
+            if not first_chart and sub_chart:
+                first_chart = sub_chart
+        return "\n\n".join(all_lines) + FOOTER, first_chart
+
+    regime_str = f" _[{obs['regime_label']}]_" if obs.get("regime_label") else ""
     lines = [
-        f"## {obs['ward']} — Works Summary\n",
+        f"## {obs['ward']} — Works Summary{regime_str}\n",
         f"- **Total works**: {obs['total_works']}",
         f"- **Total sanctioned**: ₹{obs['total_sanctioned_cr']:,.2f} Cr",
         f"- **Total paid**: ₹{obs['total_paid_cr']:,.2f} Cr",
@@ -150,8 +165,10 @@ def _answer_list_works(obs: dict) -> tuple[str, dict]:
         return obs["message"] + FOOTER, {}
 
     cat_str = f" ({obs['category']})" if obs.get("category") else ""
+    regimes = ", ".join(obs.get("regime_labels") or [])
+    regime_str = f" _[{regimes}]_" if regimes else ""
     lines = [
-        f"## Works in {obs['ward']}{cat_str}\n",
+        f"## Works in {obs['ward']}{cat_str}{regime_str}\n",
         f"Showing {obs['showing']} of {obs['total_matching']} works (by sanctioned amount):\n",
         "| Work | Category | Contractor | Sanctioned | Paid | Year |",
         "|---|---|---|---|---|---|",
@@ -411,6 +428,7 @@ politely refuse and explain that you only answer Bengaluru civic spending questi
 Always use tools to get numbers — NEVER invent, estimate, or calculate numbers not returned by a tool. \
 Every number, ₹ amount, percentage, or count in your answer MUST appear verbatim in the tool outputs. \
 If data is missing or not yet published, say so clearly. \
+When reporting ward data, always explicitly state the ward regime (e.g. BBMP-198 or BBMP-225 old BBMP ward boundary vs GBA-300+) and never merge numbers across different ward regimes. \
 Keep answers factual, concise, and citizen-friendly. \
 End every answer with a 1-line Kannada summary of the key finding. \
 Never use the words "corruption" or "fraud" — use "worth reviewing" instead.

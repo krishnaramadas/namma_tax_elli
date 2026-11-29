@@ -161,6 +161,7 @@ def _ensure_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 _works_df: pd.DataFrame | None = None
 _budget_df: pd.DataFrame | None = None
+_revenue_df: pd.DataFrame | None = None
 
 
 def load_data() -> Tuple[pd.DataFrame, pd.DataFrame]:
@@ -217,6 +218,16 @@ def get_budget() -> pd.DataFrame | None:
     if _budget_df is None:
         _try_load()
     return _budget_df
+
+
+def get_revenue() -> pd.DataFrame | None:
+    """Return published revenue DataFrame (from data/published/revenue.csv), or None."""
+    global _revenue_df
+    if _revenue_df is None:
+        pub_rev = PUBLISHED_DIR / "revenue.csv"
+        if pub_rev.exists():
+            _revenue_df = pd.read_csv(pub_rev)
+    return _revenue_df
 
 
 def is_works_published() -> bool:

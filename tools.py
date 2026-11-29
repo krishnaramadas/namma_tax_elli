@@ -9,17 +9,55 @@ from typing import Any
 
 import pandas as pd
 
-from data_loader import get_works, get_budget, is_sample
-
-# ── East revenue split (hardcoded from GBA 2026-27 budget book) ──────────────
-_EAST_REVENUE = {
-    "own_resources_cr": 3354,
-    "central_state_grants_cr": 534,
-    "opening_balance_cr": 1.58,
-}
+from data_loader import get_works, get_budget, get_revenue, is_sample
 
 # ── gap detection threshold ───────────────────────────────────────────────────
 GAP_THRESHOLD = 0.30   # 30% difference between sanctioned and paid
+
+
+def _regime_label(regime: str) -> str:
+    """Return a human-readable label noting old BBMP regimes vs GBA."""
+    r = str(regime or "UNKNOWN").strip()
+    if r.startswith("BBMP-"):
+        return f"{r} (old BBMP ward boundary)"
+    if r == "GBA-300+":
+        return "GBA-300+ (Greater Bengaluru Authority common ward)"
+    return r
+
+
+def _summarize_ward_df(wdf: pd.DataFrame, ward: str, regime: str) -> dict[str, Any]:
+    total_works = len(wdf)
+    total_sanctioned = round(float(wdf["sanctioned_cr"].sum()), 2)
+    total_paid = round(float(wdf["paid_cr"].sum()), 2)
+    pct_paid = round((total_paid / total_sanctioned * 100) if total_sanctioned > 0 else 0, 1)
+
+    cat_grp = (
+        wdf.groupby("category")
+        .agg(sanctioned=("sanctioned_cr", "sum"), paid=("paid_cr", "sum"), count=("work_description", "count"))
+        .reset_index()
+        .sort_values("sanctioned", ascending=False)
+    )
+    categories = [
+        {
+            "category": r["category"],
+            "sanctioned_cr": round(float(r["sanctioned"]), 2),
+            "paid_cr": round(float(r["paid"]), 2),
+            "num_works": int(r["count"]),
+        }
+        for _, r in cat_grp.iterrows()
+    ]
+    return {
+        "ward": ward,
+        "ward_regime": regime,
+        "regime_label": _regime_label(regime),
+        "found": True,
+        "total_works": total_works,
+        "total_sanctioned_cr": total_sanctioned,
+        "total_paid_cr": total_paid,
+        "pct_paid": pct_paid,
+        "category_breakdown": categories,
+        "is_sample_works_data": is_sample(),
+    }
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -48,18 +86,49 @@ def city_budget_overview() -> dict[str, Any]:
             "is_sample_works_data": False,
         }
     corps = []
+    missing_corps = []
     for _, row in df.iterrows():
         alloc = row.get("allocation_cr")
+        val = float(alloc) if pd.notna(alloc) and str(alloc).strip() != "" else None
         corps.append({
             "corporation": row["corporation"],
-            "allocation_cr": float(alloc) if pd.notna(alloc) and str(alloc).strip() != "" else None,
+            "allocation_cr": val,
         })
+        if val is None:
+            missing_corps.append(row["corporation"])
+
+    # Load East revenue breakdown ONLY from published revenue.csv
+    rev_df = get_revenue()
+    east_rev = None
+    revenue_note = None
+    if rev_df is not None and not rev_df.empty:
+        east_rows = rev_df[rev_df["corporation"].str.lower().str.contains("east", na=False)]
+        if not east_rows.empty:
+            r0 = east_rows.iloc[0]
+            east_rev = {
+                "own_resources_cr": float(r0.get("own_resources_cr", 0)),
+                "central_state_grants_cr": float(r0.get("central_state_grants_cr", r0.get("grants_cr", 0))),
+                "opening_balance_cr": float(r0.get("opening_balance_cr", 0)),
+                "pdf_page": str(r0.get("pdf_page", "")) if pd.notna(r0.get("pdf_page")) else "",
+            }
+    if east_rev is None:
+        revenue_note = (
+            "East revenue breakdown not yet published — upload verified revenue.csv "
+            "(with pdf_page) via /ingest."
+        )
+
+    note = "GBA 2026-27 budget."
+    if missing_corps:
+        note += f" Missing allocation data for: {', '.join(missing_corps)}."
+    if revenue_note:
+        note += f" {revenue_note}"
+
     return {
         "found": True,
         "published": True,
         "corporations": corps,
-        "east_revenue_split": _EAST_REVENUE,
-        "note": "GBA 2026-27 budget. Bengaluru Central data not yet loaded.",
+        "east_revenue_split": east_rev,
+        "note": note,
         "is_sample_works_data": is_sample(),
     }
 
@@ -82,12 +151,14 @@ SCHEMA_city_budget_overview = {
 # Tool 2: ward_summary
 # ─────────────────────────────────────────────────────────────────────────────
 
-def ward_summary(ward: str) -> dict[str, Any]:
-    """Summarise works in a ward: totals, % paid, top categories."""
+def ward_summary(ward: str, ward_regime: str | None = None) -> dict[str, Any]:
+    """Summarise works in a ward: totals, % paid, top categories. Never merges regimes silently."""
     df = get_works()
     if df is None:
         return {"ward": ward, "found": False, "published": False, "message": _NO_WORKS_MSG}
     wdf = df[df["ward"].str.lower() == ward.lower()]
+    if ward_regime and "ward_regime" in wdf.columns:
+        wdf = wdf[wdf["ward_regime"].str.lower() == ward_regime.lower()]
 
     if wdf.empty:
         available = sorted(df["ward"].dropna().unique().tolist())
@@ -98,35 +169,25 @@ def ward_summary(ward: str) -> dict[str, Any]:
             "available_wards": available,
         }
 
-    total_works = len(wdf)
-    total_sanctioned = round(wdf["sanctioned_cr"].sum(), 2)
-    total_paid = round(wdf["paid_cr"].sum(), 2)
-    pct_paid = round((total_paid / total_sanctioned * 100) if total_sanctioned > 0 else 0, 1)
+    regimes = sorted(wdf["ward_regime"].fillna("UNKNOWN").unique().tolist()) if "ward_regime" in wdf.columns else ["UNKNOWN"]
+    if len(regimes) == 1:
+        return _summarize_ward_df(wdf, ward, regimes[0])
 
-    # Category breakdown
-    cat_grp = (
-        wdf.groupby("category")
-        .agg(sanctioned=("sanctioned_cr", "sum"), paid=("paid_cr", "sum"), count=("work_description", "count"))
-        .reset_index()
-        .sort_values("sanctioned", ascending=False)
-    )
-    categories = []
-    for _, r in cat_grp.iterrows():
-        categories.append({
-            "category": r["category"],
-            "sanctioned_cr": round(r["sanctioned"], 2),
-            "paid_cr": round(r["paid"], 2),
-            "num_works": int(r["count"]),
-        })
-
+    # Multiple regimes share this ward name — return each regime separately (never merge silently)
+    by_regime = [
+        _summarize_ward_df(wdf[wdf["ward_regime"] == reg], ward, reg)
+        for reg in regimes
+    ]
     return {
         "ward": ward,
         "found": True,
-        "total_works": total_works,
-        "total_sanctioned_cr": total_sanctioned,
-        "total_paid_cr": total_paid,
-        "pct_paid": pct_paid,
-        "category_breakdown": categories,
+        "multiple_regimes": True,
+        "ward_regimes": regimes,
+        "message": (
+            f"Ward '{ward}' appears in multiple ward regimes ({', '.join(regimes)}). "
+            "Showing each regime separately — never merged."
+        ),
+        "by_regime": by_regime,
         "is_sample_works_data": is_sample(),
     }
 
@@ -177,6 +238,7 @@ def list_works(ward: str, category: str | None = None, limit: int = 10) -> dict[
     works = []
     for _, r in top.iterrows():
         works.append({
+            "ward_regime": str(r.get("ward_regime", "UNKNOWN")),
             "description": r["work_description"],
             "category": r["category"],
             "contractor": r["contractor"],
@@ -185,8 +247,11 @@ def list_works(ward: str, category: str | None = None, limit: int = 10) -> dict[
             "year": str(r["year"]),
         })
 
+    regimes = sorted(wdf["ward_regime"].fillna("UNKNOWN").unique().tolist()) if "ward_regime" in wdf.columns else ["UNKNOWN"]
     return {
         "ward": ward,
+        "ward_regimes": regimes,
+        "regime_labels": [_regime_label(reg) for reg in regimes],
         "category": category,
         "found": True,
         "total_matching": len(wdf),
@@ -250,17 +315,22 @@ def contractor_lookup(name: str) -> dict[str, Any]:
     total_paid = round(cdf["paid_cr"].sum(), 2)
     pct_paid = round((total_paid / total_sanctioned * 100) if total_sanctioned > 0 else 0, 1)
 
-    ward_summary = (
-        cdf.groupby("ward")
+    if "ward_regime" not in cdf.columns:
+        cdf = cdf.copy()
+        cdf["ward_regime"] = "UNKNOWN"
+    ward_summary_df = (
+        cdf.groupby(["ward", "ward_regime"])
         .agg(sanctioned=("sanctioned_cr", "sum"), paid=("paid_cr", "sum"), works=("work_description", "count"))
         .reset_index()
         .sort_values("sanctioned", ascending=False)
     )
 
     wards = []
-    for _, r in ward_summary.iterrows():
+    for _, r in ward_summary_df.iterrows():
         wards.append({
             "ward": r["ward"],
+            "ward_regime": str(r["ward_regime"]),
+            "regime_label": _regime_label(str(r["ward_regime"])),
             "sanctioned_cr": round(r["sanctioned"], 2),
             "paid_cr": round(r["paid"], 2),
             "num_works": int(r["works"]),
@@ -344,6 +414,7 @@ def flag_gaps(ward: str) -> dict[str, Any]:
 
         if reason:
             flagged.append({
+                "ward_regime": str(r.get("ward_regime", "UNKNOWN")),
                 "description": r["work_description"],
                 "category": r["category"],
                 "contractor": r["contractor"],
@@ -353,8 +424,11 @@ def flag_gaps(ward: str) -> dict[str, Any]:
                 "note": reason,
             })
 
+    regimes = sorted(wdf["ward_regime"].fillna("UNKNOWN").unique().tolist()) if "ward_regime" in wdf.columns else ["UNKNOWN"]
     return {
         "ward": ward,
+        "ward_regimes": regimes,
+        "regime_labels": [_regime_label(reg) for reg in regimes],
         "found": True,
         "total_works_checked": len(wdf),
         "flagged_count": len(flagged),

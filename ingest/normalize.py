@@ -54,6 +54,7 @@ _WORKS_COLMAP: dict[str, str] = {
     "paid amount (lakhs)": "paid_lakh", "expenditure (lakhs)": "paid_lakh",
     "bill paid": "paid_raw",
     "year": "year", "financial year": "year", "fy": "year",
+    "ward_regime": "ward_regime", "regime": "ward_regime",
 }
 
 _BUDGET_COLMAP: dict[str, str] = {
@@ -187,9 +188,9 @@ def normalize_works(df: pd.DataFrame, existing_wards: set | None = None) -> dict
     df = _convert_amounts(df)
 
     # Defaults
-    for col, default in [("ward", ""), ("work_description", ""), ("category", ""),
-                          ("contractor", "Unknown"), ("sanctioned_cr", 0.0),
-                          ("paid_cr", 0.0), ("year", "")]:
+    for col, default in [("ward", ""), ("ward_regime", "UNKNOWN"), ("work_description", ""),
+                          ("category", ""), ("contractor", "Unknown"),
+                          ("sanctioned_cr", 0.0), ("paid_cr", 0.0), ("year", "")]:
         if col not in df.columns:
             df[col] = default
 
@@ -212,7 +213,7 @@ def normalize_works(df: pd.DataFrame, existing_wards: set | None = None) -> dict
             lambda w: w + ["Potential duplicate row"]
         )
 
-    out = df[["ward", "work_description", "category", "contractor", "sanctioned_cr", "paid_cr", "year", "_warnings"]]
+    out = df[["ward", "ward_regime", "work_description", "category", "contractor", "sanctioned_cr", "paid_cr", "year", "_warnings"]]
     return {
         "df": out,
         "mapping_used": _WORKS_COLMAP,

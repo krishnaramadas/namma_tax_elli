@@ -204,7 +204,7 @@ def _hot_reload(schema: str) -> None:
         import data_loader as dl
         dl._works_df = None
         dl._budget_df = None
-        dl._using_sample = False
+        dl._revenue_df = None
         # Also redirect data loader to load from /data/published/ if present
         _redirect_data_loader()
     except Exception:
