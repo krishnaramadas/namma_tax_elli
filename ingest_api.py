@@ -22,12 +22,15 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import secrets
 from pathlib import Path
 from typing import Optional
 
 import pandas as pd
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
 
 from connectors.opencity import search_datasets, list_resources, download_resource, default_queries
@@ -37,8 +40,30 @@ from ingest.staging import stage_batch, list_batches, get_batch, load_batch_df, 
 from ingest.publish import publish_batch, reject_batch, rollback, read_audit_log
 
 _HERE = Path(__file__).parent
+_security = HTTPBasic()
 
-router = APIRouter()
+
+def require_admin(credentials: HTTPBasicCredentials = Depends(_security)) -> str:
+    """Enforce HTTP Basic Auth on /ingest and /review endpoints."""
+    expected_user = os.getenv("ADMIN_USER", "admin")
+    expected_pass = os.getenv("ADMIN_PASSWORD", "")
+    if not expected_pass:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Admin credentials not configured (set ADMIN_PASSWORD in .env).",
+        )
+    user_ok = secrets.compare_digest(credentials.username.encode("utf-8"), expected_user.encode("utf-8"))
+    pass_ok = secrets.compare_digest(credentials.password.encode("utf-8"), expected_pass.encode("utf-8"))
+    if not (user_ok and pass_ok):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid admin credentials",
+            headers={"WWW-Authenticate": "Basic"},
+        )
+    return credentials.username
+
+
+router = APIRouter(dependencies=[Depends(require_admin)])
 
 
 # ── Serve HTML pages ──────────────────────────────────────────────────────────

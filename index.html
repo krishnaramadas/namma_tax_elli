@@ -686,13 +686,13 @@ async function init() {
       sel.appendChild(opt);
     }
 
-    // Check provenance / mode
+    // Check provenance (public read-only endpoint)
     try {
-      const batches = await fetch('/ingest/batches?status=approved').then(r => r.json());
-      if (batches.batches && batches.batches.length > 0) {
+      const prov = await fetch('/provenance').then(r => r.json());
+      const latest = prov.works || prov.budget || prov.revenue;
+      if (latest) {
         document.getElementById('verifiedBadge').style.display = 'inline';
         document.getElementById('mockBadge').style.display = 'none';
-        const latest = batches.batches[0];
         const card = document.getElementById('provenanceCard');
         const content = document.getElementById('provenanceContent');
         card.style.display = 'block';
@@ -702,8 +702,8 @@ async function init() {
           <div style="color:var(--gray-600);">
             <div>📁 Source: <strong>${latest.source_name || 'Unknown'}</strong></div>
             <div>📅 Fetched: ${(latest.fetched_at||'').slice(0,10)}</div>
-            <div>✅ Verified by: <strong>${latest.reviewer || '—'}</strong> on ${(latest.reviewed_at||'').slice(0,10)}</div>
-            <div>📊 ${latest.row_count} rows published</div>
+            <div>✅ Verified by: <strong>${latest.reviewer || '—'}</strong> on ${(latest.published_at||'').slice(0,10)}</div>
+            <div>📊 ${latest.rows_published ?? '—'} rows published</div>
           </div>`;
       } else {
         document.getElementById('mockBadge').style.display = 'inline';

@@ -34,6 +34,7 @@ from data_loader import (
     load_data,
 )
 from agent import run_agent
+from ingest.publish import get_published_provenance
 from ingest_api import router as ingest_router
 
 app = FastAPI(title="Nanna Tax Elli?", version="1.2.0")
@@ -94,6 +95,19 @@ def list_wards():
         "published": True,
         "regimes": get_ward_regimes(),
         "sample_data": False,
+    }
+
+
+@app.get("/provenance")
+def public_provenance():
+    """Public read-only provenance metadata for published datasets."""
+    works_prov = get_published_provenance("works")
+    budget_prov = get_published_provenance("budget")
+    revenue_prov = get_published_provenance("revenue")
+    return {
+        "works": works_prov,
+        "budget": budget_prov,
+        "revenue": revenue_prov,
     }
 
 
