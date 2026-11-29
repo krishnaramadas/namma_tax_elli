@@ -546,6 +546,10 @@
   </div>
 </header>
 
+<div id="demoBanner" style="display:none;background:#dc2626;color:#ffffff;text-align:center;padding:8px 16px;font-weight:700;font-size:0.85rem;letter-spacing:0.02em;box-shadow:0 2px 6px rgba(220,38,38,0.3);">
+  ⚠️ DEMO MODE – not real data
+</div>
+
 <div class="app">
   <!-- Left: chat -->
   <div style="display:flex;flex-direction:column;gap:12px;">
@@ -662,13 +666,25 @@ let msgCount = 0;
 // ── Init ──────────────────────────────────────────────────────────────────────
 async function init() {
   try {
-    const data = await fetch('/wards').then(r => r.json());
+    const [data, health] = await Promise.all([
+      fetch('/wards').then(r => r.json()),
+      fetch('/health').then(r => r.json()).catch(() => ({ mock_mode: false })),
+    ]);
+    updateModePill(Boolean(health.mock_mode));
+
     const sel = document.getElementById('wardSelect');
-    data.wards.forEach(w => {
+    if (data.wards && data.wards.length > 0) {
+      data.wards.forEach(w => {
+        const opt = document.createElement('option');
+        opt.value = w; opt.textContent = w;
+        sel.appendChild(opt);
+      });
+    } else {
       const opt = document.createElement('option');
-      opt.value = w; opt.textContent = w;
+      opt.value = ""; opt.textContent = "No verified ward data published yet";
+      opt.disabled = true;
       sel.appendChild(opt);
-    });
+    }
 
     // Check provenance / mode
     try {
@@ -842,12 +858,15 @@ function removeThinking() {
 function updateModePill(isMock) {
   const pill = document.getElementById('modePill');
   const label = document.getElementById('modeLabel');
+  const banner = document.getElementById('demoBanner');
   if (isMock) {
     pill.className = 'mode-pill mock';
     label.textContent = 'Mock mode';
+    if (banner) banner.style.display = 'block';
   } else {
     pill.className = 'mode-pill live';
     label.textContent = 'Live (OpenAI)';
+    if (banner) banner.style.display = 'none';
   }
 }
 

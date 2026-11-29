@@ -76,6 +76,8 @@ def _make_pie_chart(labels: list, values: list) -> dict:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _answer_city_budget(obs: dict) -> tuple[str, dict]:
+    if obs.get("found") is False:
+        return obs.get("message", "No verified budget data published yet.") + FOOTER, {}
     corps = obs["corporations"]
     loaded = [c for c in corps if c["allocation_cr"] is not None and c["corporation"] != "GBA Total"]
     gba = next((c for c in corps if c["corporation"] == "GBA Total"), None)
@@ -317,6 +319,8 @@ def _mock_route(message: str) -> tuple[list[dict], str, dict]:
             # List works across all wards to find contractors
             from data_loader import get_works
             df = get_works()
+            if df is None:
+                return [], "No verified ward data published yet. An admin must upload real BBMP data via `/ingest`, review it, and approve it." + FOOTER, {}
             top = (
                 df.groupby("contractor")
                 .agg(sanctioned=("sanctioned_cr", "sum"), paid=("paid_cr", "sum"), works=("work_description", "count"))

@@ -26,9 +26,27 @@ GAP_THRESHOLD = 0.30   # 30% difference between sanctioned and paid
 # Tool 1: city_budget_overview
 # ─────────────────────────────────────────────────────────────────────────────
 
+_NO_WORKS_MSG = (
+    "No verified ward data published yet. "
+    "An admin must upload real BBMP data via /ingest, review it, and approve it."
+)
+_NO_BUDGET_MSG = (
+    "No verified budget data published yet. "
+    "An admin must upload real GBA budget data via /ingest, review it, and approve it."
+)
+
+
 def city_budget_overview() -> dict[str, Any]:
     """Return corporation-level allocation totals and East revenue breakdown."""
     df = get_budget()
+    if df is None:
+        return {
+            "found": False,
+            "published": False,
+            "corporations": [],
+            "message": _NO_BUDGET_MSG,
+            "is_sample_works_data": False,
+        }
     corps = []
     for _, row in df.iterrows():
         alloc = row.get("allocation_cr")
@@ -37,6 +55,8 @@ def city_budget_overview() -> dict[str, Any]:
             "allocation_cr": float(alloc) if pd.notna(alloc) and str(alloc).strip() != "" else None,
         })
     return {
+        "found": True,
+        "published": True,
         "corporations": corps,
         "east_revenue_split": _EAST_REVENUE,
         "note": "GBA 2026-27 budget. Bengaluru Central data not yet loaded.",
@@ -65,6 +85,8 @@ SCHEMA_city_budget_overview = {
 def ward_summary(ward: str) -> dict[str, Any]:
     """Summarise works in a ward: totals, % paid, top categories."""
     df = get_works()
+    if df is None:
+        return {"ward": ward, "found": False, "published": False, "message": _NO_WORKS_MSG}
     wdf = df[df["ward"].str.lower() == ward.lower()]
 
     if wdf.empty:
@@ -135,6 +157,8 @@ SCHEMA_ward_summary = {
 def list_works(ward: str, category: str | None = None, limit: int = 10) -> dict[str, Any]:
     """List individual works for a ward, optionally filtered by category."""
     df = get_works()
+    if df is None:
+        return {"ward": ward, "category": category, "found": False, "published": False, "works": [], "message": _NO_WORKS_MSG}
     wdf = df[df["ward"].str.lower() == ward.lower()]
 
     if category:
@@ -209,6 +233,8 @@ SCHEMA_list_works = {
 def contractor_lookup(name: str) -> dict[str, Any]:
     """Look up all works for a contractor and total paid."""
     df = get_works()
+    if df is None:
+        return {"contractor": name, "found": False, "published": False, "message": _NO_WORKS_MSG}
     cdf = df[df["contractor"].str.lower().str.contains(name.lower(), na=False)]
 
     if cdf.empty:
@@ -291,6 +317,8 @@ SCHEMA_contractor_lookup = {
 def flag_gaps(ward: str) -> dict[str, Any]:
     """Find works where paid deviates >30% from sanctioned, or sanctioned but unpaid."""
     df = get_works()
+    if df is None:
+        return {"ward": ward, "found": False, "published": False, "flagged_works": [], "message": _NO_WORKS_MSG}
     wdf = df[df["ward"].str.lower() == ward.lower()]
 
     if wdf.empty:

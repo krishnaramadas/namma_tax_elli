@@ -4,7 +4,7 @@ Endpoints:
   GET  /           → serves index.html
   GET  /ingest     → serves ingest.html (admin data ingestion)
   GET  /review     → serves review.html (human-in-the-loop review)
-  GET  /wards      → list of available wards
+  GET  /wards      → list of available wards (published only)
   POST /chat       → agent loop, returns answer + chart + tool_calls
   GET  /health     → liveness check
   + all /ingest/* API endpoints (via ingest_api router)
@@ -15,31 +15,43 @@ import os
 from pathlib import Path
 from typing import Optional
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from fastapi import FastAPI
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from data_loader import load_data, get_works, is_sample
+from data_loader import (
+    DataNotPublishedError,
+    get_budget,
+    get_ward_regimes,
+    get_works,
+    is_budget_published,
+    is_sample,
+    is_works_published,
+    load_data,
+)
 from agent import run_agent
 from ingest_api import router as ingest_router
 
-app = FastAPI(title="Nanna Tax Elli?", version="1.1.0")
+app = FastAPI(title="Nanna Tax Elli?", version="1.2.0")
 app.include_router(ingest_router)
 
-# ── Startup: load data ────────────────────────────────────────────────────────
-_works_df = None
-_budget_df = None
-_sample = False
 
-
+# ── Startup: load published data if present ───────────────────────────────────
 @app.on_event("startup")
 def startup_event():
-    global _works_df, _budget_df, _sample
-    _works_df, _budget_df, _sample = load_data()
-    mode = "MOCK" if os.getenv("MOCK_MODE", "true").lower() in ("1", "true", "yes") else "WATSONX"
-    sample_str = " (SAMPLE DATA)" if _sample else ""
-    print(f"[OK] Nanna Tax Elli loaded -- {len(_works_df)} works across {_works_df['ward'].nunique()} wards{sample_str}")
+    mode = "MOCK" if os.getenv("MOCK_MODE", "true").lower() in ("1", "true", "yes") else "OPENAI"
+    try:
+        works_df, _ = load_data()
+        print(
+            f"[OK] Nanna Tax Elli loaded -- {len(works_df)} verified works "
+            f"across {works_df['ward'].nunique()} wards"
+        )
+    except DataNotPublishedError as exc:
+        print(f"[WARN] {exc}")
     print(f"[AI] Agent mode: {mode}")
 
 
@@ -56,9 +68,14 @@ def serve_ui():
 
 @app.get("/health")
 def health():
+    df = get_works()
+    bdf = get_budget()
     return {
         "status": "ok",
-        "works_loaded": len(get_works()) if _works_df is not None else 0,
+        "works_loaded": len(df) if df is not None else 0,
+        "budget_loaded": len(bdf) if bdf is not None else 0,
+        "works_published": is_works_published(),
+        "budget_published": is_budget_published(),
         "sample_data": is_sample(),
         "mock_mode": os.getenv("MOCK_MODE", "true").lower() in ("1", "true", "yes"),
     }
@@ -69,8 +86,15 @@ def health():
 @app.get("/wards")
 def list_wards():
     df = get_works()
+    if df is None:
+        return {"wards": [], "published": False, "regimes": {}, "sample_data": False}
     wards = sorted(df["ward"].dropna().unique().tolist())
-    return {"wards": wards, "sample_data": is_sample()}
+    return {
+        "wards": wards,
+        "published": True,
+        "regimes": get_ward_regimes(),
+        "sample_data": False,
+    }
 
 
 # ── Chat ──────────────────────────────────────────────────────────────────────
