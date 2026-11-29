@@ -6,7 +6,7 @@
 
 **Nanna Tax Elli?** lets Bengaluru citizens inspect how public money is allocated and spent — across all five **Greater Bengaluru Authority (GBA) 2026-27 corporations** and **17,233 real BBMP/GBA ward-level work orders** — with live charts, source citations, and strict numeric grounding.
 
-> 🌐 **Live Web App:** `https://nanna-tax-elli.onrender.com` *(update with your deployed Render URL once live)*
+> 🌐 **Live Web App:** `https://nanna-tax-elli.onrender.com/`
 
 ---
 
