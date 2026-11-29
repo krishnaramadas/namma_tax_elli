@@ -57,7 +57,7 @@ def startup_event():
 
 
 # ── Static / UI ───────────────────────────────────────────────────────────────
-_UI_PATH = Path(__file__).parent / "index.html"
+_UI_PATH = Path(__file__).parent / "static" / "index.html"
 
 
 @app.get("/")

@@ -1,209 +1,83 @@
 # Nanna Tax Elli? 🏙️ — Where Does Bengaluru's Money Go?
 
-> **Hackathon Prototype · Agentic AI Track**
-
-A civic transparency chat agent that helps Bengaluru citizens understand how their tax money is allocated and actually spent — at both city (GBA corporation) level and ward level.
-
----
-
-## The Problem
-
-Bengaluru's ₹20,216 crore Greater Bengaluru Authority budget is public, but inaccessible. Ward-level works data from BBMP runs to thousands of rows in spreadsheets. Citizens cannot easily answer: *"What was built in my ward? Was it paid? Who got the contract?"*
-
-## The Solution
-
-A conversational agent backed by real civic data. Users ask in plain English; the agent picks the right tools, queries data, and answers with numbers, tables, and charts — not hallucinations.
+A civic transparency chat agent that helps Bengaluru citizens understand how their tax money is allocated and spent — across all five Greater Bengaluru Authority (GBA) corporations and BBMP/GBA ward-level work orders.
 
 ---
 
 ## Architecture
 
 ```
-Browser (index.html)
+Browser (static/index.html)
   │  Vanilla JS + Chart.js
-  │
   ▼
 FastAPI (main.py)
   │  POST /chat  →  run_agent(message, ward)
-  │
   ▼
 Agent Loop (agent.py)
-  │
-  ├─ MOCK_MODE=true  →  Rule-based tool router  →  Templated Markdown answer
-  │
-  └─ MOCK_MODE=false →  IBM watsonx.ai Granite 3.3 8B Instruct
-                         Function-calling loop (up to 5 iterations)
-                         → LLM picks tool → run → LLM writes answer
-  │
+  ├─ MOCK_MODE=false → OpenAI GPT (gpt-4o-mini) native function-calling
+  │                    + code-level number post-check & off-topic refusal
+  └─ MOCK_MODE=true  → Rule-based router (tests/offline demo only; shows red banner)
   ▼
-Tools (tools.py)                   Data — PUBLISHED ONLY (data_loader.py)
-  ├─ city_budget_overview()          /data/published/works.csv  ← hot-reload on approve
-  ├─ ward_summary(ward)              /data/published/city_budget.csv
-  ├─ list_works(ward, category)      /data/works_sample.csv      (fallback)
+Tools (tools.py)                   Published Data ONLY (data_loader.py)
+  ├─ city_budget_overview()          data/published/city_budget.csv
+  ├─ ward_summary(ward)              data/published/works.csv (regime-aware)
+  ├─ list_works(ward, category)      data/published/revenue.csv
   ├─ contractor_lookup(name)
   ├─ flag_gaps(ward)
-  └─ data_freshness()   ← shows provenance + reviewer for each dataset
-
-
-DATA INGESTION PIPELINE (Human-in-the-loop)
-============================================
-
-External sources                Connectors                 Staging
-─────────────────────────       ──────────────────         ─────────────────────────────────
-OpenCity CKAN API         ───►  connectors/opencity.py  ─► /data/staging/<batch_id>/data.csv
-Manual CSV/XLSX/PDF       ───►  connectors/manual_upload.py     + meta.json
-GBA Budget PDF            ───►  connectors/budget_pdf.py         (pdfplumber table extractor)
-                                      │
-                                      ▼
-                               ingest/normalize.py
-                               • column mapping (LLM assists — numbers from source only)
-                               • unit conversion (lakhs → crore)
-                               • per-row warnings (missing ward, negative, duplicates)
-                                      │
-                                      ▼
-                          /review  ←─ Human reviewer
-                          • Batch info + checksum
-                          • Edit cells, reject rows
-                          • Side-by-side diff vs published
-                          • "Approve & Publish" requires reviewer name
-                                      │
-                                      ▼
-                          ingest/publish.py
-                          • Copy to /data/published/
-                          • Write provenance JSON
-                          • Write audit_log.jsonl
-                          • Hot-reload agent data (no restart)
-                          • Keep prev version for rollback
-                                      │
-                                      ▼
-                          Chat agent reads /data/published/ ONLY
-                          Every answer shows:
-                          "Source: X, fetched <date>, ✅ verified by <reviewer>"
+  └─ data_freshness()                reads .provenance.json + audit_log.jsonl
 ```
+
+### Key Safeguards
+- **Published-only data**: `data_loader.py` reads **exclusively** from `data/published/` (human-verified via `/ingest` → `/review`). No silent fallback to sample or AI-generated data.
+- **Explicit ward regimes**: `BBMP-198`, `BBMP-225`, `BBMP-243`, and `GBA-COMMON` are never silently merged; old BBMP ward boundaries are labelled explicitly.
+- **Number grounding post-check**: Every number / ₹ figure in the LLM's final answer is verified against that turn's tool outputs; ungrounded answers regenerate once, then fall back to a deterministic tool template.
+- **Admin auth**: `/ingest` and `/review` are protected by HTTP Basic Auth (`ADMIN_USER` / `ADMIN_PASSWORD`).
 
 ---
 
-## How to Run
+## Quick Start
 
 ### 1. Install dependencies
-
 ```bash
 pip install -r requirements.txt
 ```
 
 ### 2. Configure `.env`
-
+Copy `.env.example` to `.env` and fill in your credentials:
 ```bash
-# Already present — edit as needed:
-WATSONX_APIKEY=your_api_key_here
-WATSONX_URL=https://us-south.ml.cloud.ibm.com
-WATSONX_PROJECT_ID=your_project_id_here
-MOCK_MODE=true        # Set false to use watsonx.ai
+cp .env.example .env
 ```
+Required keys:
+- `OPENAI_API_KEY` — OpenAI API key
+- `OPENAI_MODEL` — e.g. `gpt-4o-mini`
+- `MOCK_MODE` — `false` for live OpenAI mode (`true` shows a red `DEMO MODE` banner)
+- `ADMIN_USER` / `ADMIN_PASSWORD` — HTTP Basic Auth for `/ingest` and `/review`
 
-### 3. (Optional) Add real data
-
-Drop `works.csv` from [OpenCity Bengaluru](https://opencity.in/bengaluru) into `/data/`.
-The loader auto-maps common column names from BBMP exports.
-Without it, the app uses `works_sample.csv` (40 fake rows, clearly labelled **SAMPLE**).
+### 3. Publish verified data
+Place downloaded OpenCity BBMP work-order CSVs and GBA 2026-27 budget files in `budget/` (gitignored) and run:
+```bash
+python -m ingest.publish_local_real_data
+```
+Or upload CSVs/PDFs interactively via **`http://localhost:8000/ingest`** and approve at **`http://localhost:8000/review`**.
 
 ### 4. Start the server
-
 ```bash
-uvicorn main:app --reload
+uvicorn main:app --reload --port 8000
 ```
-
 Open **http://localhost:8000** in your browser.
 
 ---
 
-## Agent Tools
+## Running Tests
 
-| Tool | What it does |
-|---|---|
-| `city_budget_overview()` | GBA 2026-27 corporation totals + East revenue breakdown |
-| `ward_summary(ward)` | Sanctioned vs paid, % utilisation, category breakdown |
-| `list_works(ward, category, limit)` | Individual works/projects, filtered by category |
-| `contractor_lookup(name)` | All works by a contractor, ward-wise totals |
-| `flag_gaps(ward)` | Works where paid deviates >30% from sanctioned — labelled "worth reviewing" |
-| `data_freshness()` | Which datasets are loaded, when fetched, verified by whom |
-
-The agent calls 1–3 tools per query, shows the **🔧 Agent steps** trail in the UI, and generates a matching bar/pie chart. Every answer from published data shows a provenance citation with source name, fetch date, and reviewer.
-
----
-
-## Data Ingestion (Human-in-the-Loop)
-
-### Pages
-- **`/ingest`** — Admin page: search OpenCity CKAN, pick resources, download & stage. Or upload a manual export from Mahiti Kanaja / KPPP.
-- **`/review`** — Human review page: view batch details, edit cells, reject rows, approve & publish with your name.
-
-### Demo path (for the video)
-1. Open `/ingest` → search "ward works bill payments" → pick a CSV → "Fetch & Stage"
-2. Open `/review` → select the batch → review warnings, edit one row → enter reviewer name → "Approve & Publish"
-3. Chat agent immediately uses the published data — answer shows "✅ human-verified by [name]"
-
-### Connectors
-
-| Connector | Source | Method |
-|---|---|---|
-| `connectors/opencity.py` | data.opencity.in CKAN | API — polite, 1s delay, robots.txt |
-| `connectors/budget_pdf.py` | GBA budget PDFs | pdfplumber table extraction |
-| `connectors/manual_upload.py` | Mahiti Kanaja, KPPP exports | Reviewer uploads downloaded file — no scraping |
-
-### Validation warnings per row
-- Missing ward name
-- Negative amounts
-- Paid > sanctioned by >30%
-- Duplicate rows
-- Unit mismatch
-
----
-
-## Data Sources
-
-| Source | What |
-|---|---|
-| [OpenCity Bengaluru](https://opencity.in/bengaluru) | Ward-wise works & bill payments (BBMP era) |
-| GBA Budget Books 2026-27 | Corporation-level allocations, revenue breakdown |
-| [Mahiti Kanaja](https://mahitikanaja.karnataka.gov.in) | Official Karnataka government data portal |
-| [KPPP Karnataka](https://kppp.karnataka.gov.in) | Public procurement / tender portal |
-
-**Important:** Ward-level data reflects BBMP-era boundaries and may not align exactly with the new five Greater Bengaluru Authority corporation wards.
-
----
-
-## Demo Queries
-
-- *"How is Bengaluru's ₹20,216 Cr budget split?"*
-- *"Roads spending in Jakkur"*
-- *"Sanctioned vs paid in Hebbal"*
-- *"Which works in Jakkur need review?"*
-- *"Who are the top contractors?"*
-- *"Show me drain works in Yelahanka"*
-
----
-
-## Responsible Use
-
-- Results say **"worth reviewing"** — never "corruption" or "fraud"
-- Every answer links to official portals for verification
-- Sample data is clearly watermarked in the UI
-- No PII is collected or stored
-
----
-
-## Scale Plan (Post-Hackathon)
-
-| Capability | How |
-|---|---|
-| All 5 corporations | Load all five GBA corporation budget books; create corporation-level tool |
-| All Bengaluru wards (~225) | Full OpenCity dataset + BBMP ward shapefiles for map view |
-| KPPP tender matching | API/scrape KPPP to match works with published tenders; flag works with no tender |
-| Kannada voice input | Web Speech API (browser) + Indic STT for voice queries in Kannada |
-| Real-time updates | Nightly ETL from OpenCity + BBMP open data portal |
-| Citizen alerts | Subscribe to ward; email/SMS when new works are sanctioned or gaps found |
-| LLM grounding | RAG over full budget PDFs using watsonx.ai embeddings |
+```bash
+python -m pytest tests/ -v -s
+```
+Includes:
+- Published-only `data_loader` tests & ward-regime separation tests
+- All 6 tool unit tests
+- Guardrail tests (number post-check, OpenAI fallback, OpenCity 403/429 exponential backoff, Basic Auth)
+- Independent `csv.DictReader` reconciliation against OpenCity's FY 2024-25 total (`₹7,528 Cr`) and all 5 GBA 2026-27 corporation budgets (`₹20,216.43 Cr`)
 
 ---
 
@@ -211,16 +85,30 @@ The agent calls 1–3 tools per query, shows the **🔧 Agent steps** trail in t
 
 ```
 nanna-tax-elli/
-├── main.py           FastAPI app + endpoints
-├── agent.py          Agentic loop (mock + watsonx)
-├── tools.py          5 agent tools + JSON schemas
-├── data_loader.py    Flexible CSV loader, column normalisation
-├── index.html        Single-page UI (vanilla JS + Chart.js)
-├── requirements.txt
-├── .env              Credentials (not committed)
-├── README.md
-├── BOB_USAGE.md      AI-assisted development log
-└── data/
-    ├── works_sample.csv   40 fake rows across 4 wards
-    └── city_budget.csv    GBA 2026-27 corporation allocations
+├── main.py                  FastAPI app, /chat, /wards, /health, /provenance
+├── agent.py                 OpenAI function-calling loop + number post-check
+├── tools.py                 6 grounded civic-data tools + OpenAI schemas
+├── data_loader.py           Published-only loader + ward regime helpers
+├── ingest_api.py            HTTP Basic Auth protected /ingest & /review endpoints
+├── connectors/
+│   ├── opencity.py          CKAN API client (User-Agent + 403/429 backoff)
+│   ├── budget_pdf.py        pdfplumber table extractor for GBA budget PDFs
+│   └── manual_upload.py     Manual CSV/XLSX/PDF upload handler
+├── ingest/
+│   ├── normalize.py         Column mapping, unit conversion, row warnings
+│   ├── staging.py           UUID batch staging + JSONL index
+│   ├── publish.py           Approve, provenance JSON, audit log, rollback
+│   └── publish_local_real_data.py  Batch publisher for local budget/ folder
+├── static/
+│   ├── index.html           Citizen chat UI (Chart.js + marked.js)
+│   ├── ingest.html          Admin data ingestion UI
+│   └── review.html          Human-in-the-loop review UI
+├── tests/                   Pytest suite + independent reconciliation
+├── data/
+│   └── city_budget.csv      GBA 2026-27 5-corporation allocations
+├── docs/                    Hackathon docs & presentation
+├── archive/                 Quarantined AI-generated prototype data (unused)
+├── .env.example             Environment variable template
+├── .gitignore
+└── requirements.txt
 ```

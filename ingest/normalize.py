@@ -6,7 +6,7 @@ Canonical schemas:
   budget: corporation, allocation_cr
   revenue: corporation, own_resources_cr, grants_cr, opening_balance_cr
 
-LLM (watsonx.ai) is used ONLY to suggest column mappings when confident mappings are
+LLM (OpenAI) is used ONLY to suggest column mappings when confident mappings are
 missing; all numeric values come directly from the source file.
 """
 from __future__ import annotations

@@ -39,7 +39,7 @@ from ingest.normalize import normalize_works, normalize_budget
 from ingest.staging import stage_batch, list_batches, get_batch, load_batch_df, save_edited_df
 from ingest.publish import publish_batch, reject_batch, rollback, read_audit_log
 
-_HERE = Path(__file__).parent
+_HERE = Path(__file__).parent / "static"
 _security = HTTPBasic()
 
 

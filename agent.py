@@ -61,16 +61,6 @@ def _make_bar_chart(labels: list, values_a: list, values_b: list | None, label_a
     }
 
 
-def _make_pie_chart(labels: list, values: list) -> dict:
-    return {
-        "type": "pie",
-        "labels": labels,
-        "datasets": [{"data": values, "backgroundColor": [
-            "#3b82f6", "#f59e0b", "#10b981", "#ef4444", "#8b5cf6", "#ec4899", "#6b7280"
-        ]}],
-    }
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # Template answer builder
 # ─────────────────────────────────────────────────────────────────────────────
