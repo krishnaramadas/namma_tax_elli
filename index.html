@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Nanna Tax Elli? 🏙️</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --brand:        #4f46e5;
+    --brand-dark:   #3730a3;
+    --brand-light:  #eef2ff;
+    --brand-mid:    #6366f1;
+    --accent:       #f59e0b;
+    --accent-light: #fef3c7;
+    --green:        #10b981;
+    --green-light:  #d1fae5;
+    --red:          #ef4444;
+    --red-light:    #fee2e2;
+    --gray-50:      #f8fafc;
+    --gray-100:     #f1f5f9;
+    --gray-200:     #e2e8f0;
+    --gray-300:     #cbd5e1;
+    --gray-400:     #94a3b8;
+    --gray-500:     #64748b;
+    --gray-600:     #475569;
+    --gray-700:     #334155;
+    --gray-800:     #1e293b;
+    --gray-900:     #0f172a;
+    --white:        #ffffff;
+    --radius-sm:    8px;
+    --radius:       14px;
+    --radius-lg:    20px;
+    --shadow-sm:    0 1px 3px rgba(0,0,0,0.07), 0 1px 2px rgba(0,0,0,0.05);
+    --shadow:       0 4px 16px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.05);
+    --shadow-lg:    0 10px 40px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.06);
+    --transition:   0.18s ease;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', -apple-system, system-ui, sans-serif;
+    font-size: 14.5px;
+    line-height: 1.65;
+    background: var(--gray-100);
+    color: var(--gray-800);
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(135deg, var(--brand-dark) 0%, var(--brand) 55%, var(--brand-mid) 100%);
+    color: white;
+    padding: 0 24px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 200;
+    box-shadow: 0 2px 20px rgba(79,70,229,0.4);
+  }
+  .header-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .header-logo {
+    width: 38px; height: 38px;
+    background: rgba(255,255,255,0.18);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem;
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255,255,255,0.25);
+    flex-shrink: 0;
+  }
+  header h1 {
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+  }
+  header h1 span { opacity: 0.75; font-weight: 500; font-size: 0.75rem; display: block; margin-top: 1px; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .badge {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+    display: none;
+  }
+  .badge-verified { background: rgba(16,185,129,0.25); border: 1px solid rgba(16,185,129,0.6); color: #d1fae5; }
+  .badge-mock { background: rgba(245,158,11,0.25); border: 1px solid rgba(245,158,11,0.5); color: #fef3c7; }
+  .nav-links { display: flex; gap: 4px; }
+  .nav-link {
+    color: rgba(255,255,255,0.75);
+    text-decoration: none;
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 8px;
+    transition: var(--transition);
+    border: 1px solid transparent;
+  }
+  .nav-link:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.2); color: white; }
+
+  /* ── Layout ── */
+  .app {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px 16px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  @media (min-width: 860px) {
+    .app { grid-template-columns: 1fr 360px; }
+  }
+
+  /* ── Card ── */
+  .card {
+    background: var(--white);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    border: 1px solid var(--gray-200);
+  }
+  .card-header {
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--gray-100);
+    font-weight: 700;
+    font-size: 0.78rem;
+    color: var(--gray-500);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--gray-50);
+  }
+  .card-header .badge-pill {
+    margin-left: auto;
+    background: var(--brand-light);
+    color: var(--brand);
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  /* ── Ward selector ── */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .ward-selector {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--white);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--gray-200);
+    padding: 8px 14px;
+    flex: 1;
+  }
+  .ward-selector label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--gray-500);
+    white-space: nowrap;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .ward-selector select {
+    flex: 1;
+    padding: 6px 10px;
+    border: 1.5px solid var(--gray-200);
+    border-radius: var(--radius-sm);
+    font-size: 0.88rem;
+    font-family: inherit;
+    background: var(--gray-50);
+    color: var(--gray-800);
+    cursor: pointer;
+    outline: none;
+    transition: var(--transition);
+    min-width: 150px;
+  }
+  .ward-selector select:focus { border-color: var(--brand-mid); box-shadow: 0 0 0 3px rgba(99,102,241,0.1); }
+
+  /* ── Chips ── */
+  .chips-wrap {
+    background: var(--white);
+    border-radius: var(--radius);
+    border: 1px solid var(--gray-200);
+    box-shadow: var(--shadow-sm);
+    padding: 10px 14px;
+  }
+  .chips-label { font-size: 0.72rem; font-weight: 700; color: var(--gray-400); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+  .chips {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    background: var(--brand-light);
+    color: var(--brand);
+    border: 1.5px solid #c7d2fe;
+    border-radius: 20px;
+    padding: 5px 13px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition);
+    white-space: nowrap;
+  }
+  .chip:hover { background: var(--brand); color: white; border-color: var(--brand); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(79,70,229,0.25); }
+  .chip:active { transform: translateY(0); }
+
+  /* ── Chat ── */
+  .chat-container {
+    display: flex;
+    flex-direction: column;
+    height: 540px;
+  }
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    scroll-behavior: smooth;
+  }
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-track { background: transparent; }
+  .messages::-webkit-scrollbar-thumb { background: var(--gray-200); border-radius: 4px; }
+
+  .msg {
+    display: flex;
+    flex-direction: column;
+    max-width: 88%;
+    animation: msgIn 0.2s ease;
+  }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.bot  { align-self: flex-start; align-items: flex-start; }
+
+  .msg-row { display: flex; align-items: flex-end; gap: 8px; }
+  .msg.bot .msg-row { flex-direction: row; }
+  .msg.user .msg-row { flex-direction: row-reverse; }
+
+  .avatar {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+  }
+  .msg.bot .avatar { background: linear-gradient(135deg, var(--brand), var(--brand-mid)); color: white; }
+  .msg.user .avatar { background: var(--gray-200); }
+
+  .bubble {
+    padding: 11px 15px;
+    border-radius: 18px;
+    font-size: 0.88rem;
+    line-height: 1.65;
+    max-width: 100%;
+    word-break: break-word;
+  }
+  .msg.user .bubble {
+    background: linear-gradient(135deg, var(--brand), var(--brand-mid));
+    color: white;
+    border-bottom-right-radius: 5px;
+    box-shadow: 0 4px 12px rgba(79,70,229,0.3);
+  }
+  .msg.bot .bubble {
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-bottom-left-radius: 5px;
+    color: var(--gray-800);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Markdown inside bot bubble */
+  .msg.bot .bubble table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 0.8rem; }
+  .msg.bot .bubble th, .msg.bot .bubble td { border: 1px solid var(--gray-200); padding: 6px 10px; text-align: left; }
+  .msg.bot .bubble th { background: var(--gray-50); font-weight: 700; color: var(--gray-700); }
+  .msg.bot .bubble tr:nth-child(even) td { background: #fafbff; }
+  .msg.bot .bubble h2 { font-size: 0.98rem; font-weight: 700; margin: 2px 0 8px; color: var(--brand); }
+  .msg.bot .bubble h3 { font-size: 0.88rem; font-weight: 700; margin: 10px 0 4px; color: var(--gray-700); }
+  .msg.bot .bubble ul, .msg.bot .bubble ol { padding-left: 18px; margin: 6px 0; }
+  .msg.bot .bubble li { margin-bottom: 2px; }
+  .msg.bot .bubble a { color: var(--brand); text-decoration: none; font-weight: 500; }
+  .msg.bot .bubble a:hover { text-decoration: underline; }
+  .msg.bot .bubble blockquote {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-light);
+    padding: 8px 12px;
+    color: var(--gray-700);
+    margin: 10px 0;
+    font-size: 0.83rem;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+  .msg.bot .bubble hr { border: none; border-top: 1px solid var(--gray-200); margin: 10px 0; }
+  .msg.bot .bubble code { background: var(--gray-100); padding: 1px 5px; border-radius: 4px; font-family: 'Fira Code', monospace; font-size: 0.8rem; color: var(--brand-dark); }
+  .msg.bot .bubble p { margin-bottom: 6px; }
+  .msg.bot .bubble p:last-child { margin-bottom: 0; }
+  .msg.bot .bubble strong { color: var(--gray-900); }
+
+  .msg-meta { font-size: 0.68rem; color: var(--gray-400); margin-top: 4px; padding: 0 4px; }
+
+  /* ── Thinking ── */
+  .thinking .bubble { padding: 14px 18px; }
+  .thinking-dots { display: flex; align-items: center; gap: 5px; }
+  .dot {
+    width: 7px; height: 7px;
+    background: var(--brand-mid);
+    border-radius: 50%;
+    animation: bounce 1.3s infinite ease-in-out;
+  }
+  .dot:nth-child(2) { animation-delay: 0.18s; }
+  .dot:nth-child(3) { animation-delay: 0.36s; }
+  @keyframes bounce { 0%,80%,100% { transform: translateY(0); opacity: 0.5; } 40% { transform: translateY(-7px); opacity: 1; } }
+
+  /* ── Agent steps ── */
+  .agent-steps { margin-top: 6px; width: 100%; }
+  details summary {
+    cursor: pointer;
+    color: var(--brand);
+    font-size: 0.75rem;
+    font-weight: 600;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    transition: var(--transition);
+  }
+  details summary:hover { background: var(--brand-light); }
+  details summary::before { content: "▶"; font-size: 0.6rem; transition: transform 0.15s; }
+  details[open] summary::before { transform: rotate(90deg); }
+  .steps-list { margin-top: 7px; display: flex; flex-direction: column; gap: 5px; }
+  .step-item {
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-sm);
+    padding: 7px 11px;
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    transition: var(--transition);
+  }
+  .step-item:hover { border-color: var(--brand-mid); background: var(--brand-light); }
+  .step-icon { font-size: 0.9rem; flex-shrink: 0; margin-top: 1px; }
+  .step-body { flex: 1; min-width: 0; }
+  .step-name { font-weight: 700; color: var(--gray-800); font-size: 0.8rem; }
+  .step-args { color: var(--gray-500); font-family: 'Fira Code', monospace; font-size: 0.72rem; word-break: break-all; margin-top: 2px; }
+
+  /* ── Input ── */
+  .input-area {
+    padding: 12px 14px;
+    border-top: 1px solid var(--gray-100);
+    background: var(--gray-50);
+  }
+  .input-row {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    background: var(--white);
+    border: 1.5px solid var(--gray-200);
+    border-radius: 14px;
+    padding: 6px 6px 6px 14px;
+    transition: border-color var(--transition), box-shadow var(--transition);
+  }
+  .input-row:focus-within {
+    border-color: var(--brand-mid);
+    box-shadow: 0 0 0 3px rgba(99,102,241,0.1);
+  }
+  .input-row textarea {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-size: 0.9rem;
+    font-family: inherit;
+    resize: none;
+    min-height: 36px;
+    max-height: 120px;
+    color: var(--gray-800);
+    outline: none;
+    overflow-y: auto;
+    padding: 4px 0;
+    line-height: 1.5;
+  }
+  .input-row textarea::placeholder { color: var(--gray-400); }
+  .send-btn {
+    padding: 8px 16px;
+    background: linear-gradient(135deg, var(--brand), var(--brand-mid));
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all var(--transition);
+    white-space: nowrap;
+    display: flex; align-items: center; gap: 5px;
+    flex-shrink: 0;
+    align-self: flex-end;
+    margin-bottom: 2px;
+  }
+  .send-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(79,70,229,0.4); }
+  .send-btn:active { transform: none; }
+  .send-btn:disabled { background: var(--gray-300); cursor: not-allowed; transform: none; box-shadow: none; }
+
+  /* ── Chart panel ── */
+  .sidebar { display: flex; flex-direction: column; gap: 14px; }
+  .chart-wrap {
+    padding: 16px;
+    min-height: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .chart-empty {
+    color: var(--gray-400);
+    font-size: 0.83rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .chart-empty-icon {
+    width: 56px; height: 56px;
+    background: var(--gray-100);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.6rem;
+  }
+  .chart-empty p { max-width: 180px; line-height: 1.4; }
+
+  /* ── Stats ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 14px;
+  }
+  .stat-card {
+    background: linear-gradient(135deg, var(--brand-light) 0%, #f0f4ff 100%);
+    border: 1px solid #c7d2fe;
+    border-radius: 12px;
+    padding: 12px;
+    text-align: center;
+    transition: var(--transition);
+  }
+  .stat-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(79,70,229,0.12); }
+  .stat-label { font-size: 0.68rem; color: var(--brand-dark); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat-value { font-size: 1.25rem; font-weight: 800; color: var(--brand); margin-top: 3px; }
+  .stat-sub { font-size: 0.68rem; color: var(--gray-500); margin-top: 1px; }
+
+  /* ── Provenance ── */
+  .provenance-body { padding: 14px; font-size: 0.82rem; line-height: 1.8; color: var(--gray-600); }
+  .prov-row { display: flex; align-items: center; gap: 8px; }
+  .prov-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+
+  /* ── About card ── */
+  .about-body { padding: 14px; font-size: 0.82rem; color: var(--gray-600); line-height: 1.8; }
+  .about-body a { color: var(--brand); text-decoration: none; font-weight: 500; }
+  .about-body a:hover { text-decoration: underline; }
+  .about-body ul { padding-left: 16px; margin: 6px 0; }
+  .about-links { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .about-link-btn {
+    padding: 5px 12px;
+    background: var(--brand-light);
+    color: var(--brand);
+    border: 1.5px solid #c7d2fe;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: var(--transition);
+  }
+  .about-link-btn:hover { background: var(--brand); color: white; border-color: var(--brand); }
+
+  /* ── Mode indicator ── */
+  .mode-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .mode-pill.mock { background: var(--accent-light); color: #92400e; border: 1px solid #fcd34d; }
+  .mode-pill.live { background: var(--green-light); color: #065f46; border: 1px solid #6ee7b7; }
+  .mode-dot { width: 7px; height: 7px; border-radius: 50%; animation: pulse 1.8s infinite; }
+  .mock .mode-dot { background: var(--accent); }
+  .live .mode-dot { background: var(--green); }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  /* ── Responsive ── */
+  @media (max-width: 859px) {
+    .chat-container { height: 460px; }
+    .app { padding: 12px; }
+    header h1 { font-size: 0.95rem; }
+    .nav-links { display: none; }
+  }
+  @media (max-width: 480px) {
+    header { padding: 0 14px; height: 56px; }
+    .chip { font-size: 0.74rem; padding: 4px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-brand">
+    <div class="header-logo">🏙️</div>
+    <h1>Nanna Tax Elli?
+      <span>Where does Bengaluru's money go?</span>
+    </h1>
+  </div>
+  <div class="header-right">
+    <div class="nav-links">
+      <a href="/ingest" class="nav-link">⬆️ Ingest</a>
+      <a href="/review" class="nav-link">📋 Review</a>
+    </div>
+    <span id="verifiedBadge" class="badge badge-verified">✅ Verified data</span>
+    <span id="mockBadge" class="badge badge-mock">🧪 Sample data</span>
+  </div>
+</header>
+
+<div class="app">
+  <!-- Left: chat -->
+  <div style="display:flex;flex-direction:column;gap:12px;">
+
+    <!-- Top bar: ward + mode -->
+    <div class="topbar">
+      <div class="ward-selector">
+        <label for="wardSelect">📍 Ward</label>
+        <select id="wardSelect">
+          <option value="">All wards</option>
+        </select>
+      </div>
+      <div id="modePill" class="mode-pill mock">
+        <div class="mode-dot"></div>
+        <span id="modeLabel">Mock mode</span>
+      </div>
+    </div>
+
+    <!-- Suggested chips -->
+    <div class="chips-wrap">
+      <div class="chips-label">💡 Try asking</div>
+      <div class="chips" id="chips">
+        <div class="chip" onclick="sendChip(this)">How is Bengaluru's ₹20,216 Cr budget split?</div>
+        <div class="chip" onclick="sendChip(this)">Roads spending in Jakkur</div>
+        <div class="chip" onclick="sendChip(this)">Sanctioned vs paid in my ward</div>
+        <div class="chip" onclick="sendChip(this)">Which works need review?</div>
+        <div class="chip" onclick="sendChip(this)">Top contractors</div>
+        <div class="chip" onclick="sendChip(this)">Show drain works in Yelahanka</div>
+      </div>
+    </div>
+
+    <!-- Chat -->
+    <div class="card">
+      <div class="card-header">
+        💬 Chat
+        <span class="badge-pill" id="msgCount">0 messages</span>
+      </div>
+      <div class="chat-container">
+        <div class="messages" id="messages">
+          <div class="msg bot">
+            <div class="msg-row">
+              <div class="avatar">🏛️</div>
+              <div class="bubble">
+                <strong>👋 Namaskara!</strong> I'm your Bengaluru civic spending assistant.<br><br>
+                Ask me about budget allocations, ward-level works, contractors, or which projects need closer attention.
+                Select a ward above, or just type your question!
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="input-area">
+          <div class="input-row">
+            <textarea id="msgInput" rows="1" placeholder="Ask about roads in Jakkur, contractors, budget split…"
+              onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+            <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+              Send <span>↑</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: sidebar -->
+  <div class="sidebar">
+    <div class="card">
+      <div class="card-header">📊 Chart</div>
+      <div class="chart-wrap" id="chartWrap">
+        <div class="chart-empty">
+          <div class="chart-empty-icon">📊</div>
+          <p>Chart will appear here after your first question</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="statsCard" style="display:none;">
+      <div class="card-header">📈 Quick Stats</div>
+      <div class="stats-grid" id="statsGrid"></div>
+    </div>
+
+    <div class="card" id="provenanceCard" style="display:none;">
+      <div class="card-header">✅ Data Provenance</div>
+      <div class="provenance-body" id="provenanceContent"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">ℹ️ About</div>
+      <div class="about-body">
+        <p><strong>Data sources:</strong></p>
+        <ul>
+          <li><a href="https://opencity.in/bengaluru" target="_blank">OpenCity Bengaluru</a> — ward works</li>
+          <li>GBA Budget Books 2026-27</li>
+          <li><a href="https://mahitikanaja.karnataka.gov.in" target="_blank">Mahiti Kanaja</a></li>
+          <li><a href="https://kppp.karnataka.gov.in" target="_blank">KPPP Karnataka</a></li>
+        </ul>
+        <p style="margin-top:8px;font-size:0.78rem;color:var(--gray-500);">
+          Ward data reflects BBMP-era boundaries and may not match new corporation wards.
+        </p>
+        <p style="margin-top:6px;">🏆 Hackathon — Agentic AI Track</p>
+        <div class="about-links">
+          <a href="/review" class="about-link-btn">📋 Review data</a>
+          <a href="/ingest" class="about-link-btn">⬆️ Ingest data</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────────
+let currentChart = null;
+let msgCount = 0;
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+async function init() {
+  try {
+    const data = await fetch('/wards').then(r => r.json());
+    const sel = document.getElementById('wardSelect');
+    data.wards.forEach(w => {
+      const opt = document.createElement('option');
+      opt.value = w; opt.textContent = w;
+      sel.appendChild(opt);
+    });
+
+    // Check provenance / mode
+    try {
+      const batches = await fetch('/ingest/batches?status=approved').then(r => r.json());
+      if (batches.batches && batches.batches.length > 0) {
+        document.getElementById('verifiedBadge').style.display = 'inline';
+        document.getElementById('mockBadge').style.display = 'none';
+        const latest = batches.batches[0];
+        const card = document.getElementById('provenanceCard');
+        const content = document.getElementById('provenanceContent');
+        card.style.display = 'block';
+        content.innerHTML = `
+          <div class="prov-row"><div class="prov-dot"></div><strong>Human-verified data loaded</strong></div>
+          <br>
+          <div style="color:var(--gray-600);">
+            <div>📁 Source: <strong>${latest.source_name || 'Unknown'}</strong></div>
+            <div>📅 Fetched: ${(latest.fetched_at||'').slice(0,10)}</div>
+            <div>✅ Verified by: <strong>${latest.reviewer || '—'}</strong> on ${(latest.reviewed_at||'').slice(0,10)}</div>
+            <div>📊 ${latest.row_count} rows published</div>
+          </div>`;
+      } else {
+        document.getElementById('mockBadge').style.display = 'inline';
+      }
+    } catch (e) {
+      document.getElementById('mockBadge').style.display = 'inline';
+    }
+  } catch (e) {
+    console.warn('Init error:', e);
+  }
+}
+
+// ── Chat ──────────────────────────────────────────────────────────────────────
+function getTime() {
+  return new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+}
+
+function updateMsgCount() {
+  msgCount++;
+  document.getElementById('msgCount').textContent = `${msgCount} message${msgCount !== 1 ? 's' : ''}`;
+}
+
+function addMessage(role, html, toolCalls, isMock) {
+  const msgs = document.getElementById('messages');
+
+  const wrap = document.createElement('div');
+  wrap.className = `msg ${role}`;
+
+  const row = document.createElement('div');
+  row.className = 'msg-row';
+
+  if (role === 'bot') {
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = '🏛️';
+    row.appendChild(avatar);
+  }
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  if (role === 'bot') {
+    bubble.innerHTML = html;
+  } else {
+    bubble.textContent = html;
+  }
+  row.appendChild(bubble);
+
+  if (role === 'user') {
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = '👤';
+    row.appendChild(avatar);
+  }
+
+  wrap.appendChild(row);
+
+  // Meta: time + mock indicator
+  const meta = document.createElement('div');
+  meta.className = 'msg-meta';
+  meta.innerHTML = getTime() + (isMock ? ' · <span style="color:var(--accent);font-weight:600;">🧪 Sample</span>' : '');
+  wrap.appendChild(meta);
+
+  // Agent steps
+  if (toolCalls && toolCalls.length > 0) {
+    const stepsWrap = document.createElement('div');
+    stepsWrap.className = 'agent-steps';
+
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.innerHTML = `🔧 Agent steps (${toolCalls.length} tool${toolCalls.length > 1 ? 's' : ''} used)`;
+    details.appendChild(summary);
+
+    const list = document.createElement('div');
+    list.className = 'steps-list';
+
+    toolCalls.forEach((tc, i) => {
+      const item = document.createElement('div');
+      item.className = 'step-item';
+
+      const icon = document.createElement('div');
+      icon.className = 'step-icon';
+      icon.textContent = toolIcon(tc.tool);
+
+      const body = document.createElement('div');
+      body.className = 'step-body';
+
+      const name = document.createElement('div');
+      name.className = 'step-name';
+      name.textContent = `${i + 1}. ${tc.tool}`;
+
+      const args = document.createElement('div');
+      args.className = 'step-args';
+      const argStr = Object.entries(tc.args || {}).map(([k,v]) => `${k}="${v}"`).join(', ');
+      args.textContent = argStr || '(no args)';
+
+      body.appendChild(name);
+      body.appendChild(args);
+      item.appendChild(icon);
+      item.appendChild(body);
+      list.appendChild(item);
+    });
+
+    details.appendChild(list);
+    stepsWrap.appendChild(details);
+    wrap.appendChild(stepsWrap);
+  }
+
+  msgs.appendChild(wrap);
+  msgs.scrollTop = msgs.scrollHeight;
+  updateMsgCount();
+  return wrap;
+}
+
+function toolIcon(name) {
+  const icons = {
+    city_budget_overview: '🏛️', ward_summary: '🗺️', list_works: '📋',
+    contractor_lookup: '🔍', flag_gaps: '⚠️', contractor_top_list: '🏆',
+    data_freshness: '🕒',
+  };
+  return icons[name] || '🔧';
+}
+
+function addThinking() {
+  const msgs = document.getElementById('messages');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg bot thinking';
+  wrap.id = 'thinking';
+
+  const row = document.createElement('div');
+  row.className = 'msg-row';
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = '🏛️';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.innerHTML = `<div class="thinking-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>`;
+
+  row.appendChild(avatar);
+  row.appendChild(bubble);
+  wrap.appendChild(row);
+  msgs.appendChild(wrap);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function removeThinking() {
+  const el = document.getElementById('thinking');
+  if (el) el.remove();
+}
+
+function updateModePill(isMock) {
+  const pill = document.getElementById('modePill');
+  const label = document.getElementById('modeLabel');
+  if (isMock) {
+    pill.className = 'mode-pill mock';
+    label.textContent = 'Mock mode';
+  } else {
+    pill.className = 'mode-pill live';
+    label.textContent = 'Live (OpenAI)';
+  }
+}
+
+async function sendMessage() {
+  const input = document.getElementById('msgInput');
+  const btn = document.getElementById('sendBtn');
+  const ward = document.getElementById('wardSelect').value;
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  btn.disabled = true;
+
+  addMessage('user', msg, null, false);
+  addThinking();
+
+  try {
+    const res = await fetch('/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg, ward: ward || null }),
+    });
+    const data = await res.json();
+    removeThinking();
+
+    updateModePill(data.mock_mode);
+
+    const html = marked.parse(data.answer || '');
+    addMessage('bot', html, data.tool_calls, data.mock_mode);
+
+    if (data.chart && Object.keys(data.chart).length > 0) {
+      renderChart(data.chart);
+    }
+    updateStats(data);
+  } catch (e) {
+    removeThinking();
+    addMessage('bot', `<p>⚠️ Error: ${e.message}. Is the server running?</p>`, null, false);
+  } finally {
+    btn.disabled = false;
+    input.focus();
+  }
+}
+
+function sendChip(el) {
+  document.getElementById('msgInput').value = el.textContent.trim();
+  sendMessage();
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+// ── Chart ──────────────────────────────────────────────────────────────────────
+function renderChart(chart) {
+  const wrap = document.getElementById('chartWrap');
+  wrap.innerHTML = '<canvas id="mainChart" style="max-height:250px;"></canvas>';
+
+  if (currentChart) { currentChart.destroy(); currentChart = null; }
+
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  const type = chart.type || 'bar';
+
+  // Richer colour palette
+  const palette = ['#6366f1','#f59e0b','#10b981','#ef4444','#8b5cf6','#ec4899','#06b6d4'];
+  if (chart.datasets) {
+    chart.datasets.forEach((ds, i) => {
+      if (!ds.backgroundColor || typeof ds.backgroundColor === 'string') {
+        ds.backgroundColor = type === 'pie'
+          ? palette
+          : palette[i % palette.length] + (type === 'bar' ? 'cc' : '');
+      }
+      if (type === 'bar') {
+        ds.borderRadius = 6;
+        ds.borderSkipped = false;
+        ds.borderWidth = 0;
+      }
+    });
+  }
+
+  currentChart = new Chart(ctx, {
+    type,
+    data: { labels: chart.labels || [], datasets: chart.datasets || [] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      animation: { duration: 500, easing: 'easeOutQuart' },
+      plugins: {
+        legend: {
+          display: (chart.datasets || []).length > 1 || type === 'pie',
+          position: 'top',
+          labels: { font: { size: 11, family: 'Inter' }, boxWidth: 12, padding: 12 },
+        },
+        tooltip: {
+          backgroundColor: '#1e293b',
+          titleFont: { size: 11, family: 'Inter', weight: '600' },
+          bodyFont: { size: 11, family: 'Inter' },
+          padding: 10,
+          cornerRadius: 8,
+          callbacks: {
+            label: ctx => {
+              const v = ctx.parsed.y ?? ctx.parsed;
+              return ` ₹${typeof v === 'number' ? v.toFixed(2) : v} Cr`;
+            }
+          }
+        }
+      },
+      scales: type !== 'pie' ? {
+        y: {
+          ticks: { callback: v => `₹${v}`, font: { size: 10, family: 'Inter' }, color: '#94a3b8' },
+          grid: { color: '#f1f5f9' },
+          border: { display: false },
+        },
+        x: {
+          ticks: { font: { size: 10, family: 'Inter' }, maxRotation: 35, color: '#94a3b8' },
+          grid: { display: false },
+          border: { display: false },
+        }
+      } : {},
+    }
+  });
+}
+
+// ── Stats ──────────────────────────────────────────────────────────────────────
+function updateStats(data) {
+  const card = document.getElementById('statsCard');
+  const grid = document.getElementById('statsGrid');
+
+  const tc = (data.tool_calls || []).find(t =>
+    ['ward_summary','city_budget_overview','flag_gaps','contractor_lookup'].includes(t.tool)
+  );
+  if (!tc) return;
+
+  const r = tc.result;
+  const stats = [];
+
+  if (tc.tool === 'ward_summary' && r.found) {
+    stats.push({ label: 'Total Works', value: r.total_works, sub: r.ward });
+    stats.push({ label: 'Sanctioned', value: `₹${r.total_sanctioned_cr?.toFixed(1)} Cr`, sub: '' });
+    stats.push({ label: 'Paid', value: `₹${r.total_paid_cr?.toFixed(1)} Cr`, sub: '' });
+    stats.push({ label: 'Utilisation', value: `${r.pct_paid}%`, sub: 'paid / sanctioned' });
+  } else if (tc.tool === 'city_budget_overview') {
+    const gba = r.corporations?.find(c => c.corporation === 'GBA Total');
+    stats.push({ label: 'GBA Budget', value: `₹${gba?.allocation_cr?.toLocaleString('en-IN')} Cr`, sub: '2026-27' });
+    stats.push({ label: 'East Alloc.', value: `₹3,890 Cr`, sub: 'Bengaluru East' });
+    stats.push({ label: 'Own Resources', value: `₹${r.east_revenue_split?.own_resources_cr?.toLocaleString('en-IN')} Cr`, sub: 'East' });
+    stats.push({ label: 'Grants', value: `₹${r.east_revenue_split?.central_state_grants_cr} Cr`, sub: 'Central+State' });
+  } else if (tc.tool === 'flag_gaps' && r.found) {
+    stats.push({ label: 'Checked', value: r.total_works_checked, sub: r.ward });
+    stats.push({ label: 'Flagged', value: r.flagged_count, sub: 'worth reviewing' });
+  } else if (tc.tool === 'contractor_lookup' && r.found) {
+    stats.push({ label: 'Total Works', value: r.total_works, sub: r.contractor });
+    stats.push({ label: 'Sanctioned', value: `₹${r.total_sanctioned_cr?.toFixed(1)} Cr`, sub: '' });
+    stats.push({ label: 'Paid', value: `₹${r.total_paid_cr?.toFixed(1)} Cr`, sub: '' });
+    stats.push({ label: 'Utilisation', value: `${r.pct_paid}%`, sub: '' });
+  }
+
+  if (stats.length === 0) return;
+
+  grid.innerHTML = stats.map(s => `
+    <div class="stat-card">
+      <div class="stat-label">${s.label}</div>
+      <div class="stat-value">${s.value}</div>
+      <div class="stat-sub">${s.sub}</div>
+    </div>
+  `).join('');
+  card.style.display = 'block';
+}
+
+// ── Run ───────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
