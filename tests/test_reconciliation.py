@@ -75,17 +75,14 @@ def test_gba_budget_reconciliation():
         else:
             missing.append(name)
 
-    assert gba_total == 20216.0
-    remainder = round(gba_total - corp_sum, 2)
-    # 4 loaded corporations sum to 16,789.94 Cr; remainder (3,426.06 Cr) is Bengaluru Central
-    assert corp_sum < gba_total
-    assert "Bengaluru Central" in missing
-    assert remainder > 0
+    assert gba_total == 20216.43
+    assert not missing, f"Missing corporations: {missing}"
+    assert abs(gba_total - corp_sum) < 0.01, f"5-corp sum {corp_sum} != GBA Total {gba_total}"
 
 
 def test_fy2425_paid_reconciliation_vs_opencity_7528_cr():
     """
-    Reconcile sum of paid_cr for FY 2024-25 across all ward regimes + common wards
+    Reconcile sum of FY 2024-25 amounts across all ward regimes + common wards
     against OpenCity's published total of Rs 7,528 Cr, and report the difference.
     """
     pub_works = dl.PUBLISHED_DIR / "works.csv"
@@ -99,12 +96,15 @@ def test_fy2425_paid_reconciliation_vs_opencity_7528_cr():
         rows = list(csv.DictReader(f))
 
     fy2425_rows = [r for r in rows if "2024" in str(r.get("year", ""))]
-    total_paid_cr = round(sum(float(r.get("paid_cr") or 0) for r in fy2425_rows), 2)
-    diff_cr = round(total_paid_cr - OPENCITY_FY2425_PUBLISHED_PAID_CR, 2)
-    pct_diff = round(abs(diff_cr) / OPENCITY_FY2425_PUBLISHED_PAID_CR * 100, 2)
+    total_gross_cr = round(sum(float(r.get("sanctioned_cr") or 0) for r in fy2425_rows), 2)
+    total_nett_cr = round(sum(float(r.get("paid_cr") or 0) for r in fy2425_rows), 2)
+    diff_gross = round(total_gross_cr - OPENCITY_FY2425_PUBLISHED_PAID_CR, 2)
+    diff_nett = round(total_nett_cr - OPENCITY_FY2425_PUBLISHED_PAID_CR, 2)
     print(
-        f"\n[RECONCILIATION] FY 2024-25 paid={total_paid_cr} Cr vs "
-        f"OpenCity published={OPENCITY_FY2425_PUBLISHED_PAID_CR} Cr | "
-        f"diff={diff_cr:+.2f} Cr ({pct_diff}%)"
+        f"\n[RECONCILIATION] FY 2024-25 ({len(fy2425_rows)} rows): "
+        f"gross(amount)={total_gross_cr} Cr (diff={diff_gross:+.2f} Cr), "
+        f"nett(paid)={total_nett_cr} Cr (diff={diff_nett:+.2f} Cr) vs "
+        f"OpenCity published={OPENCITY_FY2425_PUBLISHED_PAID_CR} Cr"
     )
-    assert total_paid_cr > 0
+    assert total_gross_cr > 0 and total_nett_cr > 0
+    assert abs(diff_gross) < 1.0, f"Gross FY24-25 total {total_gross_cr} diverges from 7528 Cr"

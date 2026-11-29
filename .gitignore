@@ -14,6 +14,7 @@ venv/
 env/
 
 # Data pipeline — runtime-only, never commit
+budget/
 data/raw/
 data/staging/
 data/published/
