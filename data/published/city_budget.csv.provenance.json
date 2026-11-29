@@ -1,0 +1,12 @@
+{
+  "batch_id": "903c9ee8-e38",
+  "source_name": "GBA 2026-27 Budget Books (BCCC, BECC, BNCC, BSCC, BWCC \u2014 1_Financial_Position)",
+  "source_url": "local:budget/*_full_real_arjun.xlsx",
+  "checksum": "c12a771303b469843fff6f4ce0b0939c152fe1597d936cd17f42c4ac6417f6d6",
+  "fetched_at": "2026-11-29T06:30:11.460318+00:00",
+  "reviewer": "Arjun (verified local budget/)",
+  "published_at": "2026-11-29T06:30:11.475383+00:00",
+  "rows_published": 6,
+  "rows_rejected": 0,
+  "notes": "All 5 GBA corporations 2026-27 Budget Estimate Payments"
+}

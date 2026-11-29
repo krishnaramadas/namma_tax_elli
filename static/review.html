@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Review Staged Data — Nanna Tax Elli?</title>
+<style>
+  :root {
+    --blue: #2563eb; --blue-light: #eff6ff; --blue-mid: #3b82f6;
+    --amber: #f59e0b; --green: #10b981; --red: #ef4444;
+    --gray-50: #f9fafb; --gray-100: #f3f4f6; --gray-200: #e5e7eb;
+    --gray-400: #9ca3af; --gray-600: #4b5563; --gray-800: #1f2937;
+    --white: #fff; --radius: 10px; --shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system,"Segoe UI",system-ui,sans-serif; font-size:14px; line-height:1.6; background:var(--gray-100); color:var(--gray-800); }
+
+  header { background:var(--blue); color:#fff; padding:14px 20px; display:flex; align-items:center; gap:12px; }
+  header h1 { font-size:1rem; font-weight:700; }
+  header a { color:rgba(255,255,255,0.8); font-size:0.8rem; margin-left:auto; text-decoration:none; }
+  header a:hover { color:#fff; }
+
+  .page { max-width:1200px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:16px; }
+
+  .card { background:var(--white); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; }
+  .card-header { padding:10px 16px; border-bottom:1px solid var(--gray-200); font-weight:600; font-size:0.82rem; text-transform:uppercase; letter-spacing:.04em; color:var(--gray-600); display:flex; align-items:center; gap:8px; }
+
+  /* Batch list */
+  .batch-list { padding:12px 16px; display:flex; flex-direction:column; gap:8px; }
+  .batch-item { border:1.5px solid var(--gray-200); border-radius:8px; padding:10px 14px; cursor:pointer; transition:border-color .15s; display:flex; align-items:center; gap:10px; }
+  .batch-item:hover, .batch-item.active { border-color:var(--blue-mid); background:var(--blue-light); }
+  .batch-status { padding:2px 8px; border-radius:12px; font-size:0.72rem; font-weight:600; text-transform:uppercase; }
+  .status-staged { background:#fef3c7; color:#92400e; }
+  .status-approved { background:#d1fae5; color:#065f46; }
+  .status-rejected { background:#fee2e2; color:#991b1b; }
+  .batch-meta { flex:1; min-width:0; }
+  .batch-title { font-weight:600; font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .batch-sub { font-size:0.75rem; color:var(--gray-600); }
+
+  /* Detail panel */
+  .detail-wrap { display:grid; grid-template-columns:300px 1fr; gap:16px; }
+  @media(max-width:800px) { .detail-wrap { grid-template-columns:1fr; } }
+
+  /* Info table */
+  .info-table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+  .info-table td { padding:5px 10px; border-bottom:1px solid var(--gray-200); }
+  .info-table td:first-child { font-weight:600; width:130px; color:var(--gray-600); }
+
+  /* Diff badges */
+  .diff-row { display:flex; gap:8px; padding:12px 16px; flex-wrap:wrap; }
+  .diff-badge { padding:4px 10px; border-radius:20px; font-size:0.78rem; font-weight:600; }
+  .diff-added { background:#d1fae5; color:#065f46; }
+  .diff-removed { background:#fee2e2; color:#991b1b; }
+  .diff-changed { background:#fef3c7; color:#92400e; }
+
+  /* Data table */
+  .tbl-wrap { overflow-x:auto; padding:0 16px 16px; }
+  table.data-tbl { border-collapse:collapse; width:100%; font-size:0.78rem; }
+  table.data-tbl th { background:var(--gray-100); padding:6px 8px; text-align:left; border-bottom:2px solid var(--gray-200); white-space:nowrap; font-weight:600; }
+  table.data-tbl td { padding:5px 8px; border-bottom:1px solid var(--gray-200); vertical-align:top; }
+  table.data-tbl tr.has-warning { background:#fffbeb; }
+  table.data-tbl tr.rejected { background:#fef2f2; opacity:0.6; text-decoration:line-through; }
+  .cell-edit { border:none; background:transparent; font-size:0.78rem; color:var(--gray-800); font-family:inherit; width:100%; padding:1px 2px; cursor:text; }
+  .cell-edit:focus { outline:1.5px solid var(--blue-mid); border-radius:3px; background:var(--white); }
+  .warn-pill { display:inline-block; background:#fef3c7; color:#92400e; border-radius:3px; padding:1px 5px; font-size:0.7rem; margin:1px; }
+  .btn-rej-row { background:none; border:none; color:var(--red); cursor:pointer; font-size:0.75rem; padding:0 4px; }
+  .btn-rej-row:hover { text-decoration:underline; }
+
+  /* Approve/reject form */
+  .approve-form { padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .approve-form label { font-size:0.82rem; font-weight:600; color:var(--gray-600); }
+  .approve-form input, .approve-form textarea {
+    border:1.5px solid var(--gray-200); border-radius:8px; padding:7px 10px;
+    font-size:0.85rem; font-family:inherit; width:100%; outline:none;
+  }
+  .approve-form input:focus, .approve-form textarea:focus { border-color:var(--blue-mid); }
+  .btn-row { display:flex; gap:8px; flex-wrap:wrap; }
+  .btn { padding:8px 18px; border:none; border-radius:8px; font-size:0.85rem; font-weight:600; cursor:pointer; transition:background .15s; }
+  .btn-approve { background:var(--green); color:#fff; }
+  .btn-approve:hover { background:#059669; }
+  .btn-reject { background:var(--red); color:#fff; }
+  .btn-reject:hover { background:#b91c1c; }
+  .btn-rollback { background:var(--gray-400); color:#fff; }
+  .btn-rollback:hover { background:var(--gray-600); }
+  .btn:disabled { opacity:0.5; cursor:not-allowed; }
+
+  .alert { border-radius:8px; padding:10px 14px; font-size:0.85rem; margin-bottom:8px; }
+  .alert-success { background:#d1fae5; color:#065f46; border:1px solid #6ee7b7; }
+  .alert-error { background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; }
+
+  .empty { padding:24px; text-align:center; color:var(--gray-400); font-size:0.9rem; }
+  .spinner { display:inline-block; width:16px; height:16px; border:2px solid var(--gray-200); border-top-color:var(--blue-mid); border-radius:50%; animation:spin .6s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔍 Human Review — Staged Data</h1>
+  <a href="/">← Back to chat</a>
+  <a href="/ingest" style="margin-left:8px;">+ Ingest more data</a>
+</header>
+
+<div class="page">
+  <div id="alertBox"></div>
+
+  <div class="detail-wrap">
+    <!-- Left: batch list -->
+    <div>
+      <div class="card">
+        <div class="card-header">📦 Staged Batches</div>
+        <div class="batch-list" id="batchList"><div class="empty">Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- Right: detail -->
+    <div>
+      <div class="card" id="detailCard" style="display:none;">
+        <div class="card-header" id="detailHeader">Batch Details</div>
+
+        <!-- Batch info -->
+        <table class="info-table" id="infoTable"></table>
+
+        <!-- Diff -->
+        <div class="diff-row" id="diffRow"></div>
+
+        <!-- Approve form -->
+        <div id="approveSection" class="approve-form">
+          <label>Reviewer name *</label>
+          <input id="reviewerName" type="text" placeholder="Your name (required)" />
+          <label>Notes (optional)</label>
+          <textarea id="reviewerNotes" rows="2" placeholder="Add context, observations, or caveats..."></textarea>
+          <div class="btn-row" id="actionBtns"></div>
+        </div>
+
+        <!-- Data rows -->
+        <div class="card-header" style="border-top:1px solid var(--gray-200);">📋 Data Rows <span id="rowCountBadge" style="font-weight:400;font-size:0.78rem;margin-left:6px;"></span></div>
+        <div class="tbl-wrap">
+          <table class="data-tbl" id="dataTable">
+            <thead id="dataHead"></thead>
+            <tbody id="dataBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" id="emptyDetail">
+        <div class="empty">Select a batch on the left to review it.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentBatchId = null;
+let currentRows = [];
+let currentSchema = 'works';
+
+const DATA_COLS = {
+  works: ['ward','work_description','category','contractor','sanctioned_cr','paid_cr','year'],
+  budget: ['corporation','allocation_cr'],
+  budget_pdf: ['corporation','function','budget_estimate_cr','actuals_to_date_cr','revised_estimate_cr','page_number'],
+};
+
+function showAlert(msg, type='success') {
+  const box = document.getElementById('alertBox');
+  box.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+  setTimeout(() => box.innerHTML = '', 5000);
+}
+
+function statusBadge(s) {
+  return `<span class="batch-status status-${s}">${s}</span>`;
+}
+
+// ── Load batch list ────────────────────────────────────────────────────────────
+async function loadBatches() {
+  const res = await fetch('/ingest/batches').then(r => r.json());
+  const list = document.getElementById('batchList');
+  if (!res.batches || res.batches.length === 0) {
+    list.innerHTML = '<div class="empty">No staged batches yet. <a href="/ingest">Ingest data →</a></div>';
+    return;
+  }
+  list.innerHTML = '';
+  res.batches.forEach(b => {
+    const div = document.createElement('div');
+    div.className = 'batch-item' + (b.batch_id === currentBatchId ? ' active' : '');
+    div.dataset.id = b.batch_id;
+    div.innerHTML = `
+      ${statusBadge(b.status)}
+      <div class="batch-meta">
+        <div class="batch-title">${escHtml(b.source_name || b.batch_id)}</div>
+        <div class="batch-sub">${b.row_count} rows · ${b.warning_count} warnings · ${(b.fetched_at||'').slice(0,16)}</div>
+      </div>`;
+    div.onclick = () => loadBatch(b.batch_id);
+    list.appendChild(div);
+  });
+}
+
+// ── Load batch detail ─────────────────────────────────────────────────────────
+async function loadBatch(id) {
+  currentBatchId = id;
+  document.querySelectorAll('.batch-item').forEach(el => el.classList.toggle('active', el.dataset.id === id));
+  document.getElementById('detailCard').style.display = 'block';
+  document.getElementById('emptyDetail').style.display = 'none';
+  document.getElementById('dataBody').innerHTML = '<tr><td colspan="20" style="text-align:center;padding:20px;"><div class="spinner"></div></td></tr>';
+
+  const res = await fetch(`/ingest/batch/${id}`).then(r => r.json());
+  const batch = res.batch;
+  currentRows = res.rows || [];
+  currentSchema = batch.schema || 'works';
+
+  // Header
+  document.getElementById('detailHeader').textContent = `Batch: ${batch.source_name || id} [${batch.status}]`;
+
+  // Info table
+  document.getElementById('infoTable').innerHTML = `
+    <tr><td>Batch ID</td><td><code>${batch.batch_id}</code></td></tr>
+    <tr><td>Source</td><td>${escHtml(batch.source_name||'')}</td></tr>
+    <tr><td>URL</td><td style="word-break:break-all;">${escHtml(batch.source_url||'')}</td></tr>
+    <tr><td>Checksum</td><td><code style="font-size:0.72rem;">${(batch.checksum||'').slice(0,24)}…</code></td></tr>
+    <tr><td>Fetched at</td><td>${(batch.fetched_at||'').replace('T',' ').slice(0,19)} UTC</td></tr>
+    <tr><td>Schema</td><td>${batch.schema}</td></tr>
+    <tr><td>Rows</td><td>${batch.row_count}</td></tr>
+    <tr><td>Warnings</td><td>${batch.warning_count}</td></tr>
+    <tr><td>Status</td><td>${statusBadge(batch.status)}</td></tr>
+    ${batch.reviewer ? `<tr><td>Reviewed by</td><td>${escHtml(batch.reviewer)} on ${(batch.reviewed_at||'').slice(0,10)}</td></tr>` : ''}
+  `;
+
+  // Diff
+  const diff = res.diff || {};
+  document.getElementById('diffRow').innerHTML = `
+    <span class="diff-badge diff-added">+${diff.added||0} added</span>
+    <span class="diff-badge diff-removed">−${diff.removed||0} removed</span>
+    <span class="diff-badge diff-changed">~${diff.changed||0} changed</span>
+    <span style="font-size:0.78rem;color:var(--gray-600);margin-left:4px;">vs currently published</span>`;
+
+  // Action buttons
+  const btns = document.getElementById('actionBtns');
+  if (batch.status === 'staged') {
+    btns.innerHTML = `
+      <button class="btn btn-approve" onclick="approveAction()">✅ Approve &amp; Publish</button>
+      <button class="btn btn-reject" onclick="rejectAction()">❌ Reject Batch</button>
+      <button class="btn btn-rollback" onclick="rollbackAction()">↩ Rollback Published</button>`;
+  } else {
+    btns.innerHTML = `<button class="btn btn-rollback" onclick="rollbackAction()">↩ Rollback Published</button>`;
+    document.getElementById('approveSection').style.opacity = '0.6';
+  }
+
+  // Data table
+  renderTable(currentRows, currentSchema);
+}
+
+function renderTable(rows, schema) {
+  const cols = DATA_COLS[schema] || DATA_COLS['works'];
+  const head = document.getElementById('dataHead');
+  const body = document.getElementById('dataBody');
+  document.getElementById('rowCountBadge').textContent = `${rows.length} rows`;
+
+  head.innerHTML = '<tr>' + cols.map(c => `<th>${c}</th>`).join('') + '<th>Warnings</th><th>Action</th></tr>';
+  body.innerHTML = '';
+
+  rows.forEach((row, i) => {
+    const tr = document.createElement('tr');
+    const warnings = Array.isArray(row._warnings) ? row._warnings : [];
+    if (row._rejected) tr.className = 'rejected';
+    else if (warnings.length > 0) tr.className = 'has-warning';
+
+    let cells = cols.map(c => {
+      const val = row[c] !== undefined ? String(row[c] ?? '') : '';
+      if (row._rejected) return `<td>${escHtml(val)}</td>`;
+      return `<td><input class="cell-edit" value="${escAttr(val)}" onblur="editCell(${row._idx}, '${c}', this.value)" /></td>`;
+    }).join('');
+
+    const warnHtml = warnings.map(w => `<span class="warn-pill">${escHtml(w)}</span>`).join('');
+    const actionHtml = row._rejected
+      ? `<td><span style="color:var(--red);font-size:0.75rem;">Rejected</span></td>`
+      : `<td><button class="btn-rej-row" onclick="rejectRow(${row._idx})">Reject</button></td>`;
+
+    tr.innerHTML = cells + `<td>${warnHtml || '<span style="color:var(--green);">✓</span>'}</td>` + actionHtml;
+    body.appendChild(tr);
+  });
+}
+
+// ── Cell edit ─────────────────────────────────────────────────────────────────
+async function editCell(idx, col, value) {
+  await fetch(`/ingest/batch/${currentBatchId}/edit_row`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({idx, col, value}),
+  });
+}
+
+// ── Reject row ────────────────────────────────────────────────────────────────
+async function rejectRow(idx) {
+  await fetch(`/ingest/batch/${currentBatchId}/reject_row`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({idx}),
+  });
+  currentRows = currentRows.map(r => r._idx === idx ? {...r, _rejected: true} : r);
+  renderTable(currentRows, currentSchema);
+}
+
+// ── Approve / Reject batch ────────────────────────────────────────────────────
+async function approveAction() {
+  const reviewer = document.getElementById('reviewerName').value.trim();
+  if (!reviewer) { showAlert('Reviewer name is required.', 'error'); return; }
+  const notes = document.getElementById('reviewerNotes').value.trim();
+
+  document.querySelectorAll('.btn').forEach(b => b.disabled = true);
+  try {
+    const res = await fetch(`/ingest/batch/${currentBatchId}/approve`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({reviewer, notes}),
+    }).then(r => r.json());
+    if (res.success) {
+      showAlert(`✅ Approved! ${res.rows_published} rows published, ${res.rows_rejected} rejected. Chat agent now uses this data.`);
+      await loadBatches();
+      await loadBatch(currentBatchId);
+    } else {
+      showAlert(`Error: ${res.error || res.detail}`, 'error');
+    }
+  } finally {
+    document.querySelectorAll('.btn').forEach(b => b.disabled = false);
+  }
+}
+
+async function rejectAction() {
+  const reviewer = document.getElementById('reviewerName').value.trim() || 'reviewer';
+  const notes = document.getElementById('reviewerNotes').value.trim();
+  const res = await fetch(`/ingest/batch/${currentBatchId}/reject`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({reviewer, notes}),
+  }).then(r => r.json());
+  showAlert(`Batch rejected.`);
+  await loadBatches();
+  await loadBatch(currentBatchId);
+}
+
+async function rollbackAction() {
+  if (!confirm('Roll back to the previous published version of this schema?')) return;
+  const res = await fetch(`/ingest/rollback/${currentSchema}`, {method:'POST'}).then(r => r.json());
+  if (res.success) {
+    showAlert('↩ Rolled back to previous version. Chat agent reloaded.');
+  } else {
+    showAlert(`Rollback failed: ${res.error}`, 'error');
+  }
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// Auto-load batch from URL hash
+async function init() {
+  await loadBatches();
+  const hash = location.hash.slice(1);
+  if (hash) loadBatch(hash);
+}
+
+init();
+window.addEventListener('hashchange', () => {
+  const id = location.hash.slice(1);
+  if (id) loadBatch(id);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "batch_id": "7dd05622-f53",
+  "source_name": "BECC Budget Book 2026-27 (final_book-becc_bud2627.pdf)",
+  "source_url": "local:budget/becc_full_real_arjun.xlsx",
+  "file_path": "C:\\Users\\DELL\\.bob\\playground\\nanna-tax-elli\\budget\\becc_full_real_arjun.xlsx",
+  "checksum": "9fd6729b515053d13e6877a76802da09ce277c0c71c421db5fa4c25066c48809",
+  "fetched_at": "2026-11-29T06:30:11.560059+00:00",
+  "schema": "revenue",
+  "row_count": 1,
+  "warning_count": 0,
+  "status": "approved",
+  "column_mapping": {},
+  "llm_suggestions": {},
+  "data_file": "C:\\Users\\DELL\\.bob\\playground\\nanna-tax-elli\\data\\staging\\7dd05622-f53\\data.csv",
+  "reviewer": "Arjun (verified local budget/)",
+  "reviewed_at": "2026-11-29T06:30:11.575945+00:00",
+  "notes": "Verified against BECC Budget Book 2026-27 Pages 4-5, 7-23"
+}
