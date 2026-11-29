@@ -83,10 +83,10 @@ def _answer_city_budget(obs: dict) -> tuple[str, dict]:
     gba = next((c for c in corps if c["corporation"] == "GBA Total"), None)
     gba_total = gba["allocation_cr"] if gba else "N/A"
 
-    east_rev = obs["east_revenue_split"]
+    east_rev = obs.get("east_revenue_split") or {}
 
     lines = [
-        f"## Bengaluru GBA Budget 2026-27 — ₹{gba_total:,} Cr total\n",
+        f"## Bengaluru GBA Budget 2026-27 — ₹{gba_total:,} Cr total\n" if isinstance(gba_total, (int, float)) else f"## Bengaluru GBA Budget 2026-27 — {gba_total}\n",
         "| Corporation | Allocation (Cr) |",
         "|---|---|",
     ]
@@ -100,13 +100,14 @@ def _answer_city_budget(obs: dict) -> tuple[str, dict]:
         if c["allocation_cr"] is None:
             lines.append(f"| {c['corporation']} | *Data not loaded* |")
 
-    lines += [
-        "\n**Bengaluru East revenue breakdown:**",
-        f"- Own resources: ₹{east_rev['own_resources_cr']:,} Cr",
-        f"- Central + State grants: ₹{east_rev['central_state_grants_cr']:,} Cr",
-        f"- Opening balance: ₹{east_rev['opening_balance_cr']} Cr",
-        "\n*ನಮ್ಮ ನಗರದ ₹20,216 ಕೋಟಿ ಬಜೆಟ್ — ಬೆಂಗಳೂರು ಪೂರ್ವಕ್ಕೆ ₹3,890 ಕೋಟಿ ಹಂಚಿಕೆ.*",
-    ]
+    if east_rev:
+        lines += [
+            "\n**Bengaluru East revenue breakdown:**",
+            f"- Own resources: ₹{east_rev.get('own_resources_cr', 0):,} Cr",
+            f"- Central + State grants: ₹{east_rev.get('central_state_grants_cr', 0):,} Cr",
+            f"- Opening balance: ₹{east_rev.get('opening_balance_cr', 0)} Cr",
+        ]
+    lines.append("\n*ನಮ್ಮ ನಗರದ ಬಜೆಟ್ ವಿವರ.*")
 
     chart = _make_bar_chart(chart_labels, chart_vals, None, "Allocation (Cr)", None)
     return "\n".join(lines) + FOOTER, chart
@@ -403,13 +404,116 @@ def _mock_route(message: str) -> tuple[list[dict], str, dict]:
 SYSTEM_PROMPT = """\
 You are a helpful civic transparency assistant for Bengaluru citizens. \
 You help people understand how their tax money is spent on civic works. \
-You have access to tools that query real budget and works data. \
-Always use tools to get numbers — never invent data. \
-If data is missing, say so clearly. \
+You ONLY answer questions about Bengaluru (BBMP/GBA) civic budgets, ward-level works, \
+contractors, payment gaps, and data sources/freshness. \
+If the user asks an off-topic question (e.g. politics, mayor, weather, general trivia, coding), \
+politely refuse and explain that you only answer Bengaluru civic spending questions from verified data. \
+Always use tools to get numbers — NEVER invent, estimate, or calculate numbers not returned by a tool. \
+Every number, ₹ amount, percentage, or count in your answer MUST appear verbatim in the tool outputs. \
+If data is missing or not yet published, say so clearly. \
 Keep answers factual, concise, and citizen-friendly. \
 End every answer with a 1-line Kannada summary of the key finding. \
 Never use the words "corruption" or "fraud" — use "worth reviewing" instead.
 """
+
+_NUM_RE = re.compile(r"(?<![A-Za-z0-9_])\d[\d,]*(?:\.\d+)?")
+_LIST_PREFIX_RE = re.compile(r"(?m)^\s*\d+\.\s+")
+
+_OFF_TOPIC_REFUSAL = (
+    "I can only answer questions about Bengaluru (BBMP/GBA) civic budgets, "
+    "ward-level works, contractors, spending gaps, and verified data sources. "
+    "Please ask a question related to Bengaluru's civic spending."
+)
+
+
+def _extract_numbers(text: str) -> set[str]:
+    """Extract normalized numeric strings (commas stripped) from text."""
+    nums: set[str] = set()
+    for m in _NUM_RE.findall(text):
+        cleaned = m.replace(",", "")
+        nums.add(cleaned)
+        try:
+            f = float(cleaned)
+            # Also store canonical float representation (e.g. "20216.0" -> "20216")
+            if f.is_integer():
+                nums.add(str(int(f)))
+            else:
+                nums.add(str(f))
+        except ValueError:
+            pass
+    return nums
+
+
+def _verify_numbers_against_tools(answer: str, tool_calls_log: list[dict]) -> tuple[bool, list[str]]:
+    """
+    Verify every number / ₹ figure in `answer` appears in `tool_calls_log`.
+    Returns (is_valid, ungrounded_numbers).
+    """
+    # Strip markdown ordered list prefixes like "1. " at line start
+    cleaned_answer = _LIST_PREFIX_RE.sub("", answer)
+    answer_nums_raw = [m.replace(",", "") for m in _NUM_RE.findall(cleaned_answer)]
+    if not answer_nums_raw:
+        return True, []
+
+    if not tool_calls_log:
+        # No tool was called, yet the answer contains numbers -> ungrounded
+        return False, sorted(set(answer_nums_raw))
+
+    tool_text = json.dumps(tool_calls_log)
+    tool_nums = _extract_numbers(tool_text)
+
+    ungrounded: list[str] = []
+    for raw in answer_nums_raw:
+        if raw in tool_nums:
+            continue
+        try:
+            f = float(raw)
+            canon = str(int(f)) if f.is_integer() else str(f)
+            if canon in tool_nums:
+                continue
+        except ValueError:
+            pass
+        ungrounded.append(raw)
+
+    return len(ungrounded) == 0, sorted(set(ungrounded))
+
+
+def _templated_fallback_from_tools(tool_calls_log: list[dict]) -> tuple[str, dict]:
+    """Build a guaranteed-grounded templated answer solely from tool outputs."""
+    if not tool_calls_log:
+        return _OFF_TOPIC_REFUSAL + FOOTER, {}
+
+    # Prefer the most informative tool result
+    parts: list[str] = []
+    chart: dict = {}
+    for tc in tool_calls_log:
+        tname = tc.get("tool")
+        obs = tc.get("result") or {}
+        args = tc.get("args") or {}
+        if tname == "city_budget_overview":
+            ans, ch = _answer_city_budget(obs)
+        elif tname == "ward_summary":
+            ans, ch = _answer_ward_summary(obs, args.get("ward", obs.get("ward", "")))
+        elif tname == "list_works":
+            ans, ch = _answer_list_works(obs)
+        elif tname == "contractor_lookup":
+            ans, ch = _answer_contractor(obs)
+        elif tname == "flag_gaps":
+            ans, ch = _answer_flag_gaps(obs)
+        elif tname == "data_freshness":
+            ans, ch = _answer_data_freshness(obs)
+        else:
+            continue
+        # Strip trailing FOOTER from individual pieces; we append FOOTER once at end
+        if ans.endswith(FOOTER):
+            ans = ans[: -len(FOOTER)]
+        parts.append(ans)
+        if not chart and ch:
+            chart = ch
+
+    if not parts:
+        return _OFF_TOPIC_REFUSAL + FOOTER, {}
+    return "\n\n".join(parts) + FOOTER, chart
 
 
 def _build_openai_tools() -> list[dict]:
@@ -443,6 +547,37 @@ def _openai_route(message: str) -> tuple[list[dict], str, dict]:
     tool_calls_log: list[dict] = []
     chart: dict = {}
     max_iters = 5
+    regenerated = False
+
+    def _run_tool_calls(tc_list) -> None:
+        nonlocal chart
+        for tc in tc_list:
+            tool_name = tc.function.name
+            try:
+                tool_args = json.loads(tc.function.arguments)
+            except json.JSONDecodeError:
+                tool_args = {}
+
+            obs = call_tool(tool_name, tool_args)
+            tool_calls_log.append({"tool": tool_name, "args": tool_args, "result": obs})
+
+            if not chart:
+                if tool_name == "ward_summary" and obs.get("found"):
+                    _, chart = _answer_ward_summary(obs, tool_args.get("ward", ""))
+                elif tool_name == "list_works" and obs.get("found"):
+                    _, chart = _answer_list_works(obs)
+                elif tool_name == "city_budget_overview" and obs.get("found", True):
+                    _, chart = _answer_city_budget(obs)
+                elif tool_name == "flag_gaps" and obs.get("found"):
+                    _, chart = _answer_flag_gaps(obs)
+                elif tool_name == "contractor_lookup" and obs.get("found"):
+                    _, chart = _answer_contractor(obs)
+
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tc.id,
+                "content": json.dumps(obs),
+            })
 
     for _ in range(max_iters):
         response = client.chat.completions.create(
@@ -456,46 +591,40 @@ def _openai_route(message: str) -> tuple[list[dict], str, dict]:
 
         msg = response.choices[0].message
 
-        # No tool call → final answer
-        if not msg.tool_calls:
-            answer = (msg.content or "I wasn't able to generate an answer. Please try again.")
-            answer += FOOTER
-            return tool_calls_log, answer, chart
+        if msg.tool_calls:
+            messages.append(msg)
+            _run_tool_calls(msg.tool_calls)
+            continue
 
-        # Process each tool call the model requested
-        messages.append(msg)  # append assistant message with tool_calls
-        for tc in msg.tool_calls:
-            tool_name = tc.function.name
-            try:
-                tool_args = json.loads(tc.function.arguments)
-            except json.JSONDecodeError:
-                tool_args = {}
+        # No tool call → validate numbers in final answer
+        answer = msg.content or "I wasn't able to generate an answer. Please try again."
+        valid, ungrounded = _verify_numbers_against_tools(answer, tool_calls_log)
+        if valid:
+            prov = _provenance_line("works") if any(
+                t["tool"] in ("ward_summary", "list_works", "contractor_lookup", "flag_gaps")
+                for t in tool_calls_log
+            ) else ""
+            return tool_calls_log, answer + prov + FOOTER, chart
 
-            obs = call_tool(tool_name, tool_args)
-            tool_calls_log.append({"tool": tool_name, "args": tool_args, "result": obs})
-
-            # Build chart from first relevant tool response
-            if not chart:
-                if tool_name == "ward_summary" and obs.get("found"):
-                    _, chart = _answer_ward_summary(obs, tool_args.get("ward", ""))
-                elif tool_name == "list_works" and obs.get("found"):
-                    _, chart = _answer_list_works(obs)
-                elif tool_name == "city_budget_overview":
-                    _, chart = _answer_city_budget(obs)
-                elif tool_name == "flag_gaps" and obs.get("found"):
-                    _, chart = _answer_flag_gaps(obs)
-                elif tool_name == "contractor_lookup" and obs.get("found"):
-                    _, chart = _answer_contractor(obs)
-
+        if not regenerated:
+            regenerated = True
+            messages.append({"role": "assistant", "content": answer})
             messages.append({
-                "role": "tool",
-                "tool_call_id": tc.id,
-                "content": json.dumps(obs),
+                "role": "user",
+                "content": (
+                    f"VALIDATION ERROR: Your previous answer included numbers not present in tool outputs: "
+                    f"{ungrounded}. Rewrite using ONLY numbers verbatim from tool outputs, or politely refuse "
+                    f"if the question is off-topic."
+                ),
             })
+            continue
 
-    answer = "I wasn't able to generate an answer after multiple attempts. Please try again."
-    answer += FOOTER
-    return tool_calls_log, answer, chart
+        # Already regenerated once and still ungrounded → fall back to templated answer from tools
+        fallback_ans, fallback_chart = _templated_fallback_from_tools(tool_calls_log)
+        return tool_calls_log, fallback_ans, (chart or fallback_chart)
+
+    fallback_ans, fallback_chart = _templated_fallback_from_tools(tool_calls_log)
+    return tool_calls_log, fallback_ans, (chart or fallback_chart)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
