@@ -1013,12 +1013,13 @@ function updateStats(data) {
     stats.push({ label: 'Sanctioned', value: `₹${r.total_sanctioned_cr?.toFixed(1)} Cr`, sub: '' });
     stats.push({ label: 'Paid', value: `₹${r.total_paid_cr?.toFixed(1)} Cr`, sub: '' });
     stats.push({ label: 'Utilisation', value: `${r.pct_paid}%`, sub: 'paid / sanctioned' });
-  } else if (tc.tool === 'city_budget_overview') {
+  } else if (tc.tool === 'city_budget_overview' && r.found !== false) {
     const gba = r.corporations?.find(c => c.corporation === 'GBA Total');
-    stats.push({ label: 'GBA Budget', value: `₹${gba?.allocation_cr?.toLocaleString('en-IN')} Cr`, sub: '2026-27' });
-    stats.push({ label: 'East Alloc.', value: `₹3,890 Cr`, sub: 'Bengaluru East' });
-    stats.push({ label: 'Own Resources', value: `₹${r.east_revenue_split?.own_resources_cr?.toLocaleString('en-IN')} Cr`, sub: 'East' });
-    stats.push({ label: 'Grants', value: `₹${r.east_revenue_split?.central_state_grants_cr} Cr`, sub: 'Central+State' });
+    const east = r.corporations?.find(c => c.corporation === 'Bengaluru East');
+    stats.push({ label: 'GBA Budget', value: gba?.allocation_cr != null ? `₹${gba.allocation_cr.toLocaleString('en-IN')} Cr` : 'N/A', sub: '2026-27' });
+    stats.push({ label: 'East Alloc.', value: east?.allocation_cr != null ? `₹${east.allocation_cr.toLocaleString('en-IN')} Cr` : 'N/A', sub: 'Bengaluru East' });
+    stats.push({ label: 'Own Resources', value: r.east_revenue_split?.own_resources_cr != null ? `₹${r.east_revenue_split.own_resources_cr.toLocaleString('en-IN')} Cr` : 'N/A', sub: 'East' });
+    stats.push({ label: 'Grants', value: r.east_revenue_split?.central_state_grants_cr != null ? `₹${r.east_revenue_split.central_state_grants_cr.toLocaleString('en-IN')} Cr` : 'N/A', sub: 'Central+State' });
   } else if (tc.tool === 'flag_gaps' && r.found) {
     stats.push({ label: 'Checked', value: r.total_works_checked, sub: r.ward });
     stats.push({ label: 'Flagged', value: r.flagged_count, sub: 'worth reviewing' });

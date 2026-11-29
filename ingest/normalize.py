@@ -95,28 +95,21 @@ def _convert_amounts(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-# ── LLM column suggestion (watsonx.ai, best-effort) ──────────────────────────
+# ── LLM column suggestion (OpenAI, best-effort) ───────────────────────────────
 
 def _llm_suggest_mapping(columns: list[str], target_schema: list[str]) -> dict[str, str]:
     """
-    Ask watsonx.ai Granite to suggest column mappings.
+    Ask OpenAI to suggest column mappings.
     Returns {source_col: canonical_col}. Used ONLY for display — not for numbers.
-    Returns {} if watsonx is unavailable or MOCK_MODE is true.
+    Returns {} if OpenAI is unavailable or MOCK_MODE is true.
     """
     mock = os.getenv("MOCK_MODE", "true").lower() in ("1", "true", "yes")
-    if mock:
+    if mock or not os.getenv("OPENAI_API_KEY"):
         return {}
     try:
-        from ibm_watsonx_ai import APIClient, Credentials
-        from ibm_watsonx_ai.foundation_models import ModelInference
-
-        creds = Credentials(url=os.environ["WATSONX_URL"], api_key=os.environ["WATSONX_APIKEY"])
-        client = APIClient(credentials=creds, project_id=os.environ["WATSONX_PROJECT_ID"])
-        model = ModelInference(
-            model_id="ibm/granite-3-3-8b-instruct",
-            api_client=client,
-            params={"max_new_tokens": 256, "temperature": 0},
-        )
+        from openai import OpenAI
+        client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+        model_id = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
         prompt = (
             f"Map these source columns to canonical schema columns. "
             f"Source columns: {columns}. "
@@ -124,13 +117,17 @@ def _llm_suggest_mapping(columns: list[str], target_schema: list[str]) -> dict[s
             f"Reply with only a JSON object {{source: canonical}} for each match. "
             f"Use null for no match. Reply with ONLY the JSON, no explanation."
         )
-        raw = model.generate_text(prompt=prompt)
-        # Extract JSON from response
+        resp = client.chat.completions.create(
+            model=model_id,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0,
+            max_tokens=256,
+        )
+        raw = resp.choices[0].message.content or ""
         m = re.search(r"\{.*\}", raw, re.DOTALL)
         if m:
             import json
             suggestions = json.loads(m.group())
-            # Validate suggestions — only accept valid canonical columns
             return {k: v for k, v in suggestions.items() if v in target_schema}
     except Exception:
         pass

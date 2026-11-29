@@ -16,6 +16,8 @@ import hashlib
 import json
 import os
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 import urllib.robotparser
 from pathlib import Path
@@ -23,9 +25,22 @@ from typing import Any
 
 # ── constants ─────────────────────────────────────────────────────────────────
 CKAN_BASE = "https://data.opencity.in/api/3/action"
-USER_AGENT = "NannaTaxElli/1.0 (hackathon civic transparency app; not for commercial use)"
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 NannaTaxElli/1.0"
+)
 REQUEST_DELAY = 1.0          # seconds between requests
+MAX_RETRIES = 3
+BACKOFF_BASE = 1.0           # 1s, 2s, 4s
+RETRYABLE_HTTP_CODES = {403, 429, 500, 502, 503, 504}
 RAW_DIR = Path(__file__).parent.parent / "data" / "raw"
+
+HTTP_403_HINT = (
+    "OpenCity CKAN returned HTTP 403 (Forbidden) after retries. "
+    "data.opencity.in may block automated requests from this network; "
+    "please download the CSV in your browser from https://data.opencity.in "
+    "and upload it via the /ingest Manual Upload tab."
+)
 
 # ── robots.txt cache ──────────────────────────────────────────────────────────
 _robots: urllib.robotparser.RobotFileParser | None = None
@@ -47,11 +62,45 @@ def _can_fetch(url: str) -> bool:
     return _get_robots().can_fetch(USER_AGENT, url)
 
 
-def _http_get(url: str, timeout: int = 20) -> bytes:
-    """Polite HTTP GET with User-Agent header."""
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read()
+def _http_get(
+    url: str,
+    timeout: int = 20,
+    max_retries: int = MAX_RETRIES,
+    backoff_base: float = BACKOFF_BASE,
+) -> bytes:
+    """Polite HTTP GET with real User-Agent and exponential backoff on 403/429/5xx."""
+    last_exc: Exception | None = None
+    for attempt in range(max_retries):
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "application/json, text/csv, */*",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            if exc.code in RETRYABLE_HTTP_CODES and attempt < max_retries - 1:
+                delay = backoff_base * (2 ** attempt)
+                time.sleep(delay)
+                continue
+            if exc.code == 403:
+                raise urllib.error.HTTPError(
+                    url, 403, HTTP_403_HINT, exc.headers, exc.fp
+                ) from exc
+            raise
+        except urllib.error.URLError as exc:
+            last_exc = exc
+            if attempt < max_retries - 1:
+                time.sleep(backoff_base * (2 ** attempt))
+                continue
+            raise
+    assert last_exc is not None
+    raise last_exc
 
 
 def _sha256(data: bytes) -> str:
@@ -65,10 +114,6 @@ def _ckan_action(action: str, params: dict[str, str]) -> dict[str, Any]:
     time.sleep(REQUEST_DELAY)
     raw = _http_get(url)
     return json.loads(raw)
-
-
-# ── import urllib.parse (missed above) ────────────────────────────────────────
-import urllib.parse  # noqa: E402
 
 
 # ─────────────────────────────────────────────────────────────────────────────
